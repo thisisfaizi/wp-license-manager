@@ -104,7 +104,7 @@ The signing private key, encryption key, and HMAC secrets are stored as non-auto
 == Changelog ==
 
 = 1.4.0 =
-* New: Agreed amount for the whole order on the WooCommerce order screen. Sell an order's licences and add-ons below list price: the amount is spread over them by list price, the order and its emails show the discount, and each monthly or yearly part renews at its share. A sign-up fee is waived.
+* New: Agreed amount for an order's licences and add-ons on the WooCommerce order screen. Sell an order's licences and add-ons below list price: the amount is spread over them by list price, the order and its emails show the discount, and each monthly or yearly part renews at its share. A sign-up fee is waived.
 * New: Amount received on the order screen, for part payments. The order note, the order totals and the customer's emails show Agreed, Received and Balance due. Editable after the licence is issued.
 * New: administrators can Show and Copy licence keys in full on the licences list (masked by default) and in the order screen's Licence keys box. The list has Customer and Order columns.
 * Change: the order screen's Licence keys box is for administrators only and no longer shows part of each key to anyone who can edit orders.

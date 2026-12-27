@@ -279,7 +279,7 @@ class AgreedAmountTest extends TestCase {
 		$this->assertMatchesRegularExpression( '/Total:\s*' . preg_quote( $this->money( 20000 ), '/' ) . '/u', $email );
 
 		$this->assertSame( '20000', (string) $order->get_meta( AgreedAmount::ORDER_META ) );
-		$this->assertStringContainsString( 'Agreed amount ' . $this->money( 20000 ) . ' for the whole order (list ' . $this->money( 50000 ) . ').', $this->notes( $order ) );
+		$this->assertStringContainsString( 'Agreed amount ' . $this->money( 20000 ) . ' for the licences and add-ons (list ' . $this->money( 50000 ) . ').', $this->notes( $order ) );
 		$this->assertStringContainsString( 'The licence is paid once.', $this->notes( $order ), 'A lifetime licence is paid once.' );
 	}
 
@@ -383,6 +383,9 @@ class AgreedAmountTest extends TestCase {
 
 		$order = $this->agreed( $order, '10000' );
 		$this->assertSame( '20000', (string) $this->line( $order )->get_meta( AgreedAmount::AMOUNT_META ), 'A posted value is ignored.' );
+		$order = $this->agreed( $order, '' );
+		$this->assertSame( '20000', (string) $order->get_meta( AgreedAmount::ORDER_META ), 'A posted blank too.' );
+		$this->assertStringNotContainsString( 'agreed amount removed', $this->notes( $order ) );
 		$this->assertEqualsWithDelta( 20000.0, (float) $order->get_total(), 0.001 );
 		$this->assertEqualsWithDelta( 20000.0, $this->make( \WPLM\Services\Subscriptions\SubscriptionService::class )->get( $sub )->recurring_total, 0.001 );
 
@@ -400,8 +403,8 @@ class AgreedAmountTest extends TestCase {
 		$this->feature()->render_totals( $this->order_for( 'Monthly' )->get_id() );
 		$html = ob_get_clean();
 		$this->assertStringContainsString( 'name="wplm_agreed_total"', $html, 'Before fulfilment: one field for the whole order.' );
-		$this->assertStringContainsString( 'Agreed amount (whole order, what the customer pays)', $html );
-		$this->assertStringContainsString( 'Leave blank for list price.', $html );
+		$this->assertStringContainsString( 'Agreed amount for licences and add-ons (what the customer pays for them)', $html );
+		$this->assertStringContainsString( 'Leave blank for list price. Other lines and shipping are added on top.', $html );
 	}
 
 	public function test_lines_that_cannot_take_an_agreed_amount_say_why(): void {
@@ -436,24 +439,54 @@ class AgreedAmountTest extends TestCase {
 		$sub   = $this->make( \WPLM\Services\Subscriptions\SubscriptionService::class )->get( (int) $this->line( $order )->get_meta( '_wplm_subscription_id' ) );
 		$this->assertEqualsWithDelta( 20000.0, $sub->recurring_total, 0.001, 'The share is worked out again from the agreed amount, not read from the line.' );
 
-		// The order's own amount written by hand (0, below what the line charges): no licence at all.
+		// Anything but the order screen's save writing the agreed amount (the order meta, or the saved
+		// split, which is signed): ignored, issued at list price, with a note.
 		$order = $this->agreed( $this->order_for( 'Monthly' ), '20000' );
-		$order->update_meta_data( AgreedAmount::ORDER_META, '0' );
+		$order->update_meta_data( AgreedAmount::ORDER_META, '100' );
 		$order->save();
 		$order->update_status( 'completed' );
 		$order = wc_get_order( $order->get_id() );
-		$this->assertSame( '', (string) $this->line( $order )->get_meta( '_wplm_license_ids' ), 'Not issued.' );
-		$this->assertSame( '', (string) $order->get_meta( '_wplm_plan_fulfilled' ), 'Retryable.' );
-		$this->assertStringContainsString( 'no longer matches its agreed amount', $this->notes( $order ) );
+		$this->assertEqualsWithDelta( 50000.0, $this->sub_total( $order ), 0.001, 'The order meta changed by hand: list price.' );
+		$this->assertStringContainsString( 'was not saved from the order screen', $this->notes( $order ) );
 
-		// Unreadable: likewise.
-		$order = $this->agreed( $this->order_for( 'Lifetime' ), '20000' );
-		$order->update_meta_data( AgreedAmount::ORDER_META, 'garbage' );
+		$order = $this->agreed( $this->order_for( 'Monthly' ), '20000' );
+		$split = json_decode( (string) $order->get_meta( AgreedAmount::SPLIT_META ), true );
+		$split['lines'][ (string) $this->line( $order )->get_id() ]['shares']['licence'] = 1;
+		$order->update_meta_data( AgreedAmount::SPLIT_META, wp_json_encode( $split ) );
 		$order->save();
 		$order->update_status( 'completed' );
 		$order = wc_get_order( $order->get_id() );
-		$this->assertSame( '', (string) $this->line( $order )->get_meta( '_wplm_license_ids' ) );
-		$this->assertStringContainsString( 'no readable agreed amount', $this->notes( $order ) );
+		$this->assertEqualsWithDelta( 50000.0, $this->sub_total( $order ), 0.001, 'The saved split changed: its signature fails, list price.' );
+		$this->assertStringContainsString( 'was not saved from the order screen', $this->notes( $order ) );
+	}
+
+	private function sub_total( \WC_Order $order ): float {
+		$sub = $this->make( \WPLM\Services\Subscriptions\SubscriptionService::class )->get( (int) $this->line( $order )->get_meta( '_wplm_subscription_id' ) );
+		return $sub ? (float) $sub->recurring_total : -1.0;
+	}
+
+	public function test_a_shop_manager_writing_the_order_meta_through_the_hpos_custom_fields_box_gets_list_price(): void {
+		$order = $this->order_for( 'Monthly' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+		$item = $this->line( $order );
+		wc_save_order_items(
+			$order->get_id(),
+			array(
+				'order_item_id'  => array( $item->get_id() ),
+				'order_item_qty' => array( $item->get_id() => 1 ),
+				'line_subtotal'  => array( $item->get_id() => 50000 ),
+				'line_total'     => array( $item->get_id() => 100 ),
+			)
+		);
+		$_POST = array(
+			'metakeyinput' => AgreedAmount::ORDER_META,
+			'metavalue'    => '100',
+		);
+		( new \Automattic\WooCommerce\Internal\Admin\Orders\MetaBoxes\CustomMetaBox() )->handle_metadata_changes( wc_get_order( $order->get_id() ) );
+		$_POST = array();
+		wc_get_order( $order->get_id() )->update_status( 'completed' );
+		$order = wc_get_order( $order->get_id() );
+		$this->assertEqualsWithDelta( 50000.0, $this->sub_total( $order ), 0.001, 'No signed split: the licence renews at list price, never at 100.' );
 	}
 
 	private function coupon( string $code, float $amount ): void {
@@ -586,41 +619,131 @@ class AgreedAmountTest extends TestCase {
 		$sub = $this->make( \WPLM\Services\Subscriptions\SubscriptionService::class )->get( (int) $this->line( $order )->get_meta( '_wplm_subscription_id' ) );
 		$this->assertEqualsWithDelta( 50000.0, $sub->recurring_total, 0.001 );
 
+		// The REST API: refused before WooCommerce saves the line, so nothing is stored.
 		$order   = $this->order_for( 'Monthly' );
 		$request = new \WP_REST_Request( 'PUT', '/wc/v3/orders/' . $order->get_id() );
-		$request->set_param(
-			'line_items',
+		$request->set_body_params(
 			array(
-				array(
-					'id'        => $this->line( $order )->get_id(),
-					'meta_data' => array(
-						array(
-							'key'   => AgreedAmount::PRICE_META,
-							'value' => '0',
+				'line_items' => array(
+					array(
+						'id'         => $this->line( $order )->get_id(),
+						'product_id' => $this->product->get_id(),
+						'quantity'   => 1,
+						'meta_data'  => array(
+							array(
+								'key'   => AgreedAmount::AMOUNT_META,
+								'value' => '1',
+							),
 						),
 					),
 				),
 			)
 		);
-		$result = $this->feature()->refuse_rest_meta( $order, $request );
-		$this->assertWPError( $result, 'A line meta write is refused.' );
-		$this->assertSame( 'wplm_agreed_amount_rest', $result->get_error_code() );
-		$this->assertSame( 400, $result->get_error_data()['status'] );
+		$response = rest_do_request( $request );
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'wplm_agreed_amount_rest', $response->as_error()->get_error_code() );
+		$this->assertSame( '', (string) $this->line( $order )->get_meta( AgreedAmount::AMOUNT_META ), 'Not stored.' );
+
 		$request = new \WP_REST_Request( 'PUT', '/wc/v3/orders/' . $order->get_id() );
-		$request->set_param(
-			'meta_data',
-			array(
-				array(
-					'key'   => AgreedAmount::ORDER_META,
-					'value' => '0',
-				),
-			)
-		);
-		$this->assertWPError( $this->feature()->refuse_rest_meta( $order, $request ), 'An order meta write too.' );
+		$request->set_body_params( array( 'meta_data' => array( array( 'key' => AgreedAmount::ORDER_META, 'value' => '100' ) ) ) );
+		$this->assertSame( 400, rest_do_request( $request )->get_status() );
+		$this->assertSame( '', (string) wc_get_order( $order->get_id() )->get_meta( AgreedAmount::ORDER_META ), 'Not stored.' );
+
+		$request = new \WP_REST_Request( 'POST', '/wc/v3/orders/batch' );
+		$request->set_body_params( array( 'update' => array( array( 'id' => $order->get_id(), 'meta_data' => array( array( 'key' => AgreedAmount::SPLIT_META, 'value' => '{}' ) ) ) ) ) );
+		$this->assertSame( 400, rest_do_request( $request )->get_status(), 'A batch too.' );
+
 		$request = new \WP_REST_Request( 'PUT', '/wc/v3/orders/' . $order->get_id() );
-		$request->set_param( 'status', 'completed' );
-		$this->assertSame( $order, $this->feature()->refuse_rest_meta( $order, $request ), 'Anything else goes through.' );
-		$this->assertNotFalse( has_filter( 'woocommerce_rest_pre_insert_shop_order_object', array( $this->feature(), 'refuse_rest_meta' ) ) );
+		$request->set_body_params( array( 'customer_note' => 'Hello' ) );
+		$this->assertSame( 200, rest_do_request( $request )->get_status(), 'Anything else goes through.' );
+	}
+
+	public function test_a_partly_fulfilled_order_retries_at_the_saved_shares_after_a_list_price_change(): void {
+		$order = $this->order_for( 'Lifetime' );
+		$item  = $order->get_item( $order->add_product( $this->product, 1 ) );
+		$item->add_meta_data( '_wplm_package_id', $this->package( 'Monthly' )->id, true );
+		$item->add_meta_data( '_wplm_plan_id', $this->plan['plan_id'], true );
+		$item->set_subtotal( '50000' );
+		$item->set_total( '50000' );
+		$item->save();
+		$order = wc_get_order( $order->get_id() );
+		$order->calculate_totals();
+		$order = $this->agreed( $order, '40000' );
+
+		// The monthly line fails on the first attempt (its key generator is missing).
+		global $wpdb;
+		$table = $wpdb->prefix . 'wplm_packages';
+		$wpdb->update( $table, array( 'generator_id' => 999999 ), array( 'id' => $this->package( 'Monthly' )->id ) );
+		wp_cache_flush();
+		wc_get_order( $order->get_id() )->update_status( 'completed' );
+		$items = array_values( wc_get_order( $order->get_id() )->get_items() );
+		$this->assertNotSame( '', (string) $items[0]->get_meta( '_wplm_license_ids' ), 'The lifetime line is issued.' );
+		$this->assertSame( '', (string) $items[1]->get_meta( '_wplm_license_ids' ), 'The monthly line failed.' );
+
+		// Meanwhile the shop raises the lifetime list price. The generator is fixed; completing again retries.
+		$wpdb->update( $table, array( 'generator_id' => 0 ), array( 'id' => $this->package( 'Monthly' )->id ) );
+		$wpdb->update( $table, array( 'price' => 60000 ), array( 'id' => $this->package( 'Lifetime' )->id ) );
+		wp_cache_flush();
+		$order = wc_get_order( $order->get_id() );
+		$order->update_status( 'processing' );
+		wc_get_order( $order->get_id() )->update_status( 'completed' );
+		$order = wc_get_order( $order->get_id() );
+		$items = array_values( $order->get_items() );
+		$this->assertNotSame( '', (string) $items[1]->get_meta( '_wplm_license_ids' ), 'Issued on the retry.' );
+		$sub = $this->make( \WPLM\Services\Subscriptions\SubscriptionService::class )->get( (int) $items[1]->get_meta( '_wplm_subscription_id' ) );
+		$this->assertEqualsWithDelta( 20000.0, $sub->recurring_total, 0.001, 'At its saved share, weighed at the old list prices.' );
+	}
+
+	public function test_lines_not_yet_issued_can_be_saved_again_or_cleared_while_issued_ones_keep_their_shares(): void {
+		$order = $this->order_for( 'Lifetime' );
+		$item  = $order->get_item( $order->add_product( $this->product, 1 ) );
+		$item->add_meta_data( '_wplm_package_id', $this->package( 'Monthly' )->id, true );
+		$item->add_meta_data( '_wplm_plan_id', $this->plan['plan_id'], true );
+		$item->set_subtotal( '50000' );
+		$item->set_total( '50000' );
+		$item->save();
+		$order = wc_get_order( $order->get_id() );
+		$order->calculate_totals();
+		$order = $this->agreed( $order, '40000' );
+		global $wpdb;
+		$table = $wpdb->prefix . 'wplm_packages';
+		$wpdb->update( $table, array( 'generator_id' => 999999 ), array( 'id' => $this->package( 'Monthly' )->id ) );
+		wp_cache_flush();
+		wc_get_order( $order->get_id() )->update_status( 'completed' );
+		$order = wc_get_order( $order->get_id() );
+		$order->update_status( 'on-hold' );
+
+		ob_start();
+		$this->feature()->render_totals( $order->get_id() );
+		$html = html_entity_decode( wp_strip_all_tags( ob_get_clean(), false ), ENT_QUOTES, 'UTF-8' );
+		$this->assertStringContainsString( 'Licences already issued keep their shares (' . $this->money( 20000 ), $html );
+
+		$this->agreed( $order, '19000' );
+		$this->assertStringContainsString( 'less than the shares of the licences already issued', implode( ' ', $this->errors() ) );
+		$this->clear_errors();
+
+		// 30,000: the issued line keeps 20,000, the monthly line takes the other 10,000.
+		$order = $this->agreed( wc_get_order( $order->get_id() ), '30000' );
+		$this->assertSame( array(), $this->errors() );
+		$items = array_values( $order->get_items() );
+		$this->assertSame( '20000', (string) $items[0]->get_meta( AgreedAmount::PRICE_META ), 'Issued: unchanged.' );
+		$this->assertSame( '10000', (string) $items[1]->get_meta( AgreedAmount::PRICE_META ) );
+		$this->assertEqualsWithDelta( 30000.0, (float) $order->get_total(), 0.001 );
+
+		// Cleared: the monthly line goes back to list; the issued line keeps its share.
+		$order = $this->agreed( $order, '' );
+		$items = array_values( $order->get_items() );
+		$this->assertSame( '', (string) $items[1]->get_meta( AgreedAmount::AMOUNT_META ) );
+		$this->assertSame( '20000', (string) $items[0]->get_meta( AgreedAmount::AMOUNT_META ) );
+		$this->assertEqualsWithDelta( 70000.0, (float) $order->get_total(), 0.001 );
+		$this->assertStringContainsString( 'those already issued keep their shares', $this->notes( $order ) );
+
+		$wpdb->update( $table, array( 'generator_id' => 0 ), array( 'id' => $this->package( 'Monthly' )->id ) );
+		wp_cache_flush();
+		wc_get_order( $order->get_id() )->update_status( 'completed' );
+		$items = array_values( wc_get_order( $order->get_id() )->get_items() );
+		$sub   = $this->make( \WPLM\Services\Subscriptions\SubscriptionService::class )->get( (int) $items[1]->get_meta( '_wplm_subscription_id' ) );
+		$this->assertEqualsWithDelta( 50000.0, $sub->recurring_total, 0.001, 'At list price.' );
 	}
 
 	public function test_only_the_manage_capability_sets_an_agreed_amount_but_a_shop_manager_records_payments(): void {
@@ -818,7 +941,7 @@ class AgreedAmountTest extends TestCase {
 		$this->assertEqualsWithDelta( 21000.0, $processor->renewal_amount( $sub, $processor->items_paid_ahead( $sub ) ), 0.001 );
 
 		$notes = $this->notes( $order );
-		$this->assertStringContainsString( 'Agreed amount ' . $this->money( 21000 ) . ' for the whole order (list ' . $this->money( 53000 ) . ').', $notes );
+		$this->assertStringContainsString( 'Agreed amount ' . $this->money( 21000 ) . ' for the licences and add-ons (list ' . $this->money( 53000 ) . ').', $notes );
 		$this->assertStringContainsString( 'licence type ' . $this->money( 19812 ) . ', Factory ' . $this->money( 594 ) . ', POS ' . $this->money( 594 ), $notes );
 		$this->assertStringContainsString( 'Renews at ' . $this->money( 21000 ) . ', every month.', $notes );
 	}

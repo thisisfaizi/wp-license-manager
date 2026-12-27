@@ -9,13 +9,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
 ## [1.4.0] - 2026-12-27
 
 ### Added
-- **Agreed amount for the whole order: sell an order's licences below list price** (owner decisions
-  2026-12-27). On the WooCommerce order screen, in the order totals, one field: *Agreed amount (whole
-  order, what the customer pays). Leave blank for list price.* It is the price of the order's licences
-  and their extras together (a Rs 40,000 licence type with Rs 10,000 of extras, list Rs 50,000, sold for
+- **Agreed amount for an order's licences and add-ons: sell them below list price** (owner decisions
+  2026-12-27). On the WooCommerce order screen, in the order totals, one field: *Agreed amount for
+  licences and add-ons (what the customer pays for them). Leave blank for list price. Other lines and
+  shipping are added on top.* It is the price of the order's licences and their extras together (a Rs 40,000 licence type with Rs 10,000 of extras, list Rs 50,000, sold for
   Rs 20,000). Each line keeps its list price as its subtotal and takes its share as its total, so the
   order, the admin screen and every email show the discount and the lower total. An order note records
-  "Agreed amount Rs 20,000 for the whole order (list Rs 50,000)", each line's share (licence type and
+  "Agreed amount Rs 20,000 for the licences and add-ons (list Rs 50,000)", each line's share (licence type and
   each add-on) and what it renews at.
   - **The split.** The agreed amount is spread over every part of every licence line (each licence type
     at its list price per billing period, each extra at its list price) in proportion to list price.
@@ -44,16 +44,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
   - **Refused, with the reason:** an add-on for a licence the customer already has, a free-trial licence
     type, a quantity other than 1, an order with a coupon. One refused line refuses the order's agreed
     amount.
-  - **Fulfilment trusts nothing stored on the lines.** It works each share out again from the order's
-    agreed amount and the lines as they are now, and issues nothing (the order note says why; completing
-    again retries) unless the order still takes it: no coupon, quantity 1, within the list total,
-    nothing renewing free, and every licence line's total what the agreed amount makes it. So a coupon
-    applied after the amount was set (or applied and removed), a quantity or line total changed in the
-    items box, or meta written by hand never issues a licence at a price the order does not charge.
-    Saving the screen again with the same amount puts the lines right. With a coupon on the order the
-    field stays on screen with the reason, so it can be cleared.
+  - **Only the order screen's save makes an agreed amount.** The order stores the split as saved (the
+    amount, and per line the list prices it was weighed at and its shares) with an HMAC over it. A split
+    without a valid signature (order meta written any other way, e.g. through the HPOS custom-fields
+    box) is ignored at fulfilment, with an order note: list price.
+  - **Fulfilment trusts nothing on the lines.** It issues each line at its saved share. A line not yet
+    issued is refused (the order note says why; completing again retries) unless the order still takes
+    an agreed amount for it (no coupon, quantity 1, no trial, not an add-on) and its total is still its
+    share. So a coupon applied after the amount was set (or applied and removed), or a quantity or line
+    total changed in the items box, never issues a licence at a price the order does not charge. Saving
+    the screen again with the same amount puts the lines right. With a coupon on the order the field
+    stays on screen with the reason, so it can be cleared.
+  - **A partial fulfilment never sticks.** Shares are the saved ones, so a list price changed between a
+    partial fulfilment and its retry does not block the retry, and the lock is per line: lines not yet
+    issued can still be saved again (the amount includes the issued shares and must be at least their
+    total) or cleared, while issued lines keep their shares.
   - **The stored meta is protected.** The line meta is hidden from (and so refused by) the line meta
-    editor, and a REST write of the agreed-amount meta, on the order or a line, is refused (400).
+    editor. A WooCommerce orders REST request (batch included) that writes any of this meta is refused
+    with 400 before the endpoint runs, so nothing is stored.
   - **Who.** Only WPLM's manage capability (`manage_options`, as for a subscription's Recurring Amount)
     sees and sets the agreed amount: it sets what renewals bill. A shop manager still records the amount
     received.
@@ -76,7 +84,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
   (`manage_options`). The full key reaches the browser only for them, in a `data-` attribute, and never
   in a URL. New **Customer** (name and email, linked to the user) and **Order** (linked to the order)
   columns.
-- The licences list's Order column links by order id, without loading each row's order.
+- The licences list's Order column links by order id, without loading each row's order (falling back to
+  the classic edit link on WooCommerce releases without `OrderUtil::get_order_admin_edit_url`).
 - The order screen's **Licence keys** box lists every licence whose `order_id` is the order (not only
   those named in the order's meta), with Show / Copy, status and Edit / Revoke / Resend. Administrators
   only, on the posts and the HPOS order screen.
@@ -87,7 +96,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
   key masked, with Show / Copy for administrators.
 
 ### Tests
-- `AgreedAmountTest` (24), driven through WooCommerce's own order-screen save (items save, this feature,
+- `AgreedAmountTest` (27), driven through WooCommerce's own order-screen save (items save, this feature,
   order-data save): the discount and totals, the Completed email's order object and mail text, the
   subscription and renewal invoice at the agreed amount, the sign-up fee rule, blank and cleared,
   validation blocking completion, the lock after fulfilment, refused lines, dynamic lines; extras: the
@@ -103,16 +112,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
 - `LicenceKeyRevealTest` (4): administrators get Show / Copy and the new columns; a shop manager or editor
   gets no full key anywhere in the HTML and no order box; the box lists exactly the order's licences by
   `order_id`.
-- Mutation-checked on the final code (30 mutants, all caught): the save hook at 45 instead of 35, each
+- Mutation-checked on the final code (35 mutants, all caught): the save hook at 45 instead of 35, each
   fulfilment path without the agreed price, the extras fulfilled at list instead of their shares, the
-  line's stored price trusted at fulfilment, no terms re-check at fulfilment, no line-total check at
-  fulfilment, an unchanged amount not re-applied to changed lines, the meta not hidden from the line
-  editor, the REST guard off, the agreed amount gated on `manage_woocommerce`, extra decimals accepted,
-  the amount received not checked before saving, the field hidden while refused but set, the split
-  weighted per line or by the first payment, no rounding remainder, the remainder always on the largest
-  share, no server-side lock, no status hold, no cap, the sign-up fee kept, no received cap, a renewing
-  part left free, tax not taken out of an amount entered with tax, the reveal or the box (render,
-  registration) without the capability, the box queried by the wrong column.
+  line's stored price trusted, the signature not checked, the order meta not matched to the split, no
+  terms re-check and no line-total check for a line not yet issued, a whole-order lock instead of per
+  line, an amount below the issued shares accepted, issued lines cleared, an unchanged amount not
+  re-applied to changed lines, the REST guard off, the meta not hidden from the line editor, the agreed
+  amount gated on `manage_woocommerce`, extra decimals accepted, the amount received not checked before
+  saving, the field hidden while refused but set, the split weighted per line or by the first payment,
+  no rounding remainder, the remainder always on the largest share, a posted value on a fully issued
+  order not ignored, no status hold, no cap, the sign-up fee kept, no received cap, a renewing part left
+  free, tax not taken out of an amount entered with tax, the reveal or the box (render, registration)
+  without the capability, the box queried by the wrong column.
 
 ---
 

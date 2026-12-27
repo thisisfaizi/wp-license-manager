@@ -163,7 +163,7 @@ class LicenseListTable extends \WP_List_Table {
 				}
 				// Linked by id: loading every row's order here would be one query (or more) per row.
 				$oid = (int) $item->order_id;
-				$url = class_exists( \Automattic\WooCommerce\Utilities\OrderUtil::class )
+				$url = method_exists( \Automattic\WooCommerce\Utilities\OrderUtil::class, 'get_order_admin_edit_url' )
 					? \Automattic\WooCommerce\Utilities\OrderUtil::get_order_admin_edit_url( $oid )
 					: admin_url( 'post.php?post=' . $oid . '&action=edit' );
 				return sprintf( '<a href="%s">%s</a>', esc_url( $url ), esc_html( '#' . $oid ) );
