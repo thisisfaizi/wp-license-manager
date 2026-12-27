@@ -19,35 +19,43 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
   - **The order.** Each licence line keeps its list price as its subtotal; its total becomes its share,
     with the same proportional split and rounding as before. The totals are recalculated and the split
     is signed again. The order note reads "Agreed amount changed from X to Y by <user>", with each
-    line's share and what it renews at. Amount received is measured against the new total.
+    line's share and what it renews at. The amount received (posted with it, or as recorded) must fit
+    the new total, or nothing changes. After a change the screen always says "Agreed amount changed
+    to Y". Saving the same amount again changes nothing and emails nothing.
   - **Nothing is issued again.** Fulfilment does not run, no key is generated, the status is not
-    touched and the Completed email is not sent. When the invoice box is ticked, WooCommerce's
-    customer invoice / order details email goes to the customer.
+    touched and the Completed email is not sent. When the invoice box is ticked and the save has no
+    errors, WooCommerce's customer invoice / order details email goes to the customer, after
+    WooCommerce saves the billing details, so it reaches an address changed in the same save.
   - **Renewals.** On a monthly or yearly licence, the subscription's licence item and each renewing
     add-on's item bill their new shares. On a lifetime licence, the add-ons subscription's items do the
-    same. Each recurring total is again the sum of its items, so a Recurring Amount set by hand on the
-    subscription screen is replaced (the note shows what it was). Items from other orders are not
+    same. Each recurring total is again the sum of its items. Items from other orders are not
     touched. An add-on removed from its subscription since has nothing to change, and the note says so.
     Add-ons still waiting to be added join at their new shares. Renewal orders already created and
     unpaid keep their amounts. They are listed in the order note and on the screen after the save, so
     they can be changed or cancelled by hand. A lifetime licence and one-time add-ons only change the
     order.
   - **Orders with no split** (issued before 1.4.0, or at list price) are weighed at the list price the
-    line recorded: its subtotal, less the extras' list prices and any sign-up fee, is the licence type's
-    price per period. A trial line charged no price at checkout, so it uses the licence type's price.
+    line recorded: its subtotal, less the extras' list prices and the sign-up fee charged at checkout
+    (the subscription's; when there is none, the licence type's current fee, and the note says so), is
+    the licence type's price per period. A trial line charged no price at checkout, so it uses the
+    licence type's price.
   - **Rules.** The amount can be 0 up to the list total per billing period, and sign-up fees are waived.
     Nothing that renews may be left at 0. A quantity other than 1, or an add-on for a licence the
     customer already has, refuses the change. A subscription whose items no longer match the order is
-    refused, with a pointer to its own Recurring Amount: its licence item has moved to another line
-    (a plan switch), or it has an adjustment item (its recurring amount was changed by hand before an
-    add-on was added).
+    refused, with a pointer to its own Recurring Amount: it was switched to another plan, it bills on
+    another schedule than the order sold, its recurring amount is not the sum of its items (set by
+    hand), it has an adjustment item, or its licence item has moved to another line.
+  - **A sign-up fee charged at checkout stays charged:** the line is never taken below it.
+  - **Coupons afterwards.** Once changed, an issued licence line keeps its share when a coupon is
+    applied or removed (or the order is recalculated): WooCommerce resets line totals then, and the
+    shares are put back. The amount changes only through Change agreed amount.
   - **A coupon does not refuse here.** It refuses an agreed amount on a line not yet issued so that a
     licence never goes out at a price the order does not charge. Nothing is issued on an issued order.
     WooCommerce locks a paid order's items, so the coupon came from checkout. The amount typed is the
     licence lines' whole price and replaces what the coupon took off them. The note says the coupon
     stays on the order as it was at checkout.
-  - **A free trial does not refuse either.** The subscription exists and bills the new share once the
-    trial ends.
+  - **A free trial does not refuse either.** Its order line keeps what it charged at checkout
+    (nothing for the licence); only its subscription bills the new share. The note says so.
 
 ### Fixed
 - After the site's security keys change, an issued licence line whose add-ons are still waiting (their

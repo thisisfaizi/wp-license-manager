@@ -1303,6 +1303,12 @@ class AgreedAmountTest extends TestCase {
 		return $order;
 	}
 
+	/** The change went through: the screen says so, and says nothing else. */
+	private function assert_changed( float $amount ): void {
+		$this->assertSame( array( 'Agreed amount changed to ' . $this->money( $amount ) . '.' ), $this->errors() );
+		$this->clear_errors();
+	}
+
 	private function licence_count( int $user_id ): int {
 		global $wpdb;
 		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}wplm_licenses WHERE user_id = %d", $user_id ) );
@@ -1335,7 +1341,7 @@ class AgreedAmountTest extends TestCase {
 		$this->assertStringNotContainsString( 'name="wplm_agreed_total"', $html, 'The locked field stays read-only.' );
 
 		$order = $this->change( $order, '35,000' );
-		$this->assertSame( array(), $this->errors() );
+		$this->assert_changed( 35000 );
 		$this->assertSame( 'completed', $order->get_status() );
 		$item = $this->line( $order );
 		$this->assertEqualsWithDelta( 50000.0, (float) $item->get_subtotal(), 0.001, 'The line keeps its list price as its subtotal.' );
@@ -1364,7 +1370,7 @@ class AgreedAmountTest extends TestCase {
 		// Changed again, with the invoice emailed: the customer gets WooCommerce's order details, not the
 		// Completed email.
 		$order = $this->change( $order, '30000', true, true );
-		$this->assertSame( array(), $this->errors() );
+		$this->assert_changed( 30000 );
 		$this->assertEqualsWithDelta( 30000.0, (float) $order->get_total(), 0.001 );
 		$this->assertStringContainsString( 'changed from ' . $this->money( 35000 ) . ' to ' . $this->money( 30000 ), $this->notes( $order ) );
 		$this->assertCount( 1, $this->mails, 'One email.' );
@@ -1433,7 +1439,7 @@ class AgreedAmountTest extends TestCase {
 
 		// 21,800 is 40%: licence 20,000, Factory 600, Assets 1,200.
 		$order = $this->change( $order, '21800' );
-		$this->assertSame( array(), $this->errors() );
+		$this->assert_changed( 21800 );
 		$this->assertEqualsWithDelta( 21800.0, (float) $order->get_total(), 0.001 );
 		$this->assertSame( '20000', (string) $this->line( $order )->get_meta( AgreedAmount::PRICE_META ) );
 		$sub = $this->make( \WPLM\Services\Subscriptions\SubscriptionService::class )->get( $sub_id );
@@ -1470,14 +1476,13 @@ class AgreedAmountTest extends TestCase {
 
 		// Half of 62,000: licence 25,000, Factory 5,000 once, FBR 1,000 a month.
 		$order = $this->change( $order, '31000' );
-		$this->assertSame( array(), $this->errors() );
+		$this->assert_changed( 31000 );
 		$this->assertEqualsWithDelta( 31000.0, (float) $order->get_total(), 0.001 );
 		$this->assertEquals( array( 5000.0, 1000.0 ), json_decode( (string) $this->line( $order )->get_meta( AgreedAmount::EXTRAS_META ), true ) );
 		$this->assertEqualsWithDelta( 1000.0, $this->make( \WPLM\Services\Subscriptions\SubscriptionService::class )->get( $addons_id )->recurring_total, 0.001 );
 		$this->assertSame( array( 1000.0 ), array_map( static fn( $i ) => round( $i->line_total, 2 ), $this->subscription_items( $addons_id ) ) );
 		$this->assertEqualsWithDelta( 1000.0, (float) $this->make( SelfServiceRenewal::class )->create_renewal_order_object( $addons_id )->get_total(), 0.001, 'Its next renewal.' );
 		$this->assertSame( 0, (int) $this->line( $order )->get_meta( '_wplm_subscription_id' ), 'The licence itself stays paid once.' );
-		$this->assertSame( array(), $this->errors(), 'Every renewing part was found.' );
 
 		// FBR removed from the add-ons subscription since: nothing renews to change, and that is said.
 		$repo = $this->make( \WPLM\Repositories\SubscriptionRepository::class );
@@ -1571,7 +1576,7 @@ class AgreedAmountTest extends TestCase {
 		// A licence paid once may go to 0.
 		$this->clear_errors();
 		$life = $this->change( $this->issued_at_list( $this->order_for( 'Lifetime' ) ), '0' );
-		$this->assertSame( array(), $this->errors() );
+		$this->assert_changed( 0 );
 		$this->assertEqualsWithDelta( 0.0, (float) $life->get_total(), 0.001 );
 
 		// A quantity other than 1 is refused.
@@ -1606,18 +1611,31 @@ class AgreedAmountTest extends TestCase {
 		$coupon = $this->issued_at_list( wc_get_order( $coupon->get_id() ) );
 		$this->assertEqualsWithDelta( 45000.0, (float) $coupon->get_total(), 0.001 );
 		$coupon = $this->change( $coupon, '35000' );
-		$this->assertSame( array(), $this->errors() );
+		$this->assert_changed( 35000 );
 		$this->assertEqualsWithDelta( 35000.0, (float) $coupon->get_total(), 0.001 );
 		$this->assertStringContainsString( 'changed from ' . $this->money( 45000 ) . ' to ' . $this->money( 35000 ), $this->notes( $coupon ) );
 		$this->assertStringContainsString( 'The coupon (launch5000) stays on the order', $this->notes( $coupon ) );
 
-		// A sign-up fee charged at checkout is waived and not weighed: the cap is the price per period.
+		// A sign-up fee charged at checkout is not weighed (the cap is the price per period), and the line
+		// never goes below the fee it was charged. The fee is the one charged (the subscription's), not the
+		// licence type's now.
 		$fee = $this->issued_at_list( $this->order_for( 'Yearly with fee' ) );
+		global $wpdb;
+		$wpdb->update( $wpdb->prefix . 'wplm_packages', array( 'signup_fee' => 3000 ), array( 'id' => $this->package( 'Yearly with fee' )->id ) );
+		wp_cache_flush();
 		$fee = $this->change( $fee, '6000' );
 		$this->assertStringContainsString( 'per billing period (' . $this->money( 5000 ) . '); sign-up fees are waived', implode( ' ', $this->errors() ) );
 		$this->clear_errors();
+		$fee = $this->change( $fee, '1500' );
+		$this->assertStringContainsString( 'was charged a sign-up fee of ' . $this->money( 2000 ) . ' at checkout, and this amount would take the line to ' . $this->money( 1500 ), implode( ' ', $this->errors() ) );
+		$this->assertEqualsWithDelta( 7000.0, (float) $fee->get_total(), 0.001, 'Refused: the order keeps what it charged.' );
+		$this->assertEqualsWithDelta( 5000.0, $this->sub_total( $fee ), 0.001 );
+		$this->clear_errors();
+		$fee = $this->change( $fee, '4500' );
+		$this->assert_changed( 4500 );
+		$this->assertEqualsWithDelta( 4500.0, (float) $fee->get_total(), 0.001, 'Weighed at the 2,000 fee charged: list 5,000 a year.' );
 		$fee = $this->change( $fee, '4000' );
-		$this->assertSame( array(), $this->errors() );
+		$this->assert_changed( 4000 );
 		$this->assertEqualsWithDelta( 4000.0, (float) $fee->get_total(), 0.001 );
 		$this->assertEqualsWithDelta( 7000.0, (float) $this->line( $fee )->get_subtotal(), 0.001, 'Subtotal: the list first payment it recorded.' );
 		$this->assertEqualsWithDelta( 4000.0, $this->sub_total( $fee ), 0.001 );
@@ -1657,11 +1675,110 @@ class AgreedAmountTest extends TestCase {
 		$this->assertEqualsWithDelta( 50000.0, (float) $moved->get_total(), 0.001 );
 		$this->clear_errors();
 
-		// Nor does a free trial (it is past or under way: the subscription exists and bills the share after it).
+		// Nor does a free trial: the order keeps what it charged at checkout (nothing), only its renewals
+		// change.
 		$trial = $this->issued_at_list( $this->order_for( 'Monthly with trial' ) );
+		$this->assertEqualsWithDelta( 0.0, (float) $this->line( $trial )->get_total(), 0.001, 'The trial line charged nothing.' );
 		$trial = $this->change( $trial, '4000' );
-		$this->assertSame( array(), $this->errors() );
-		$this->assertEqualsWithDelta( 4000.0, $this->sub_total( $trial ), 0.001 );
+		$this->assert_changed( 4000 );
+		$this->assertEqualsWithDelta( 0.0, (float) $trial->get_total(), 0.001, 'The order total is what the line charged (nothing), not the share.' );
+		$this->assertEqualsWithDelta( 0.0, (float) $this->line( $trial )->get_total(), 0.001 );
+		$this->assertEqualsWithDelta( 4000.0, $this->sub_total( $trial ), 0.001, 'Its renewals bill the new share.' );
+		$this->assertStringContainsString( 'started with a free trial, so the order keeps what it charged at checkout (' . $this->money( 0 ) . ': nothing for the licence); its renewals bill ' . $this->money( 4000 ) . ', every month.', $this->notes( $trial ) );
+		$this->assertSame( '', (string) $trial->get_meta( AgreedAmount::RECEIVED_META ) );
+		$this->assertSame( 'ok', AgreedAmount::saved_split( $trial )['state'] );
+		$trial = $this->change( $trial, '3000' );
+		$this->assert_changed( 3000 );
+		$this->assertStringContainsString( 'changed from ' . $this->money( 4000 ) . ' to ' . $this->money( 3000 ), $this->notes( $trial ) );
+		$this->assertEqualsWithDelta( 3000.0, $this->sub_total( $trial ), 0.001 );
+		$this->assertEqualsWithDelta( 0.0, (float) $trial->get_total(), 0.001 );
+	}
+
+	public function test_a_subscription_that_no_longer_bills_what_the_order_sold_is_left_to_its_own_screen(): void {
+		$repo  = $this->make( \WPLM\Repositories\SubscriptionRepository::class );
+		$cases = array(
+			'switched' => function ( int $sub_id ) use ( $repo ): void {
+				$plan = $this->subscription_items( $sub_id )[0];
+				$repo->update_item( $plan->id, array( 'meta' => array_merge( $plan->meta, array( 'switched' => true ) ) ) );
+			},
+			'schedule' => function ( int $sub_id ) use ( $repo ): void {
+				$repo->update( $sub_id, array( 'billing_period' => 'year' ) );
+			},
+			'by hand'  => function ( int $sub_id ) use ( $repo ): void {
+				$repo->update( $sub_id, array( 'recurring_total' => 35000 ) );
+			},
+		);
+		$why   = array(
+			'switched' => 'was switched to another plan since',
+			'schedule' => 'now bills every year, not as this order sold it',
+			'by hand'  => 'bills ' . $this->money( 35000 ) . ', set by hand (its items add up to ' . $this->money( 50000 ) . ')',
+		);
+		foreach ( $cases as $case => $alter ) {
+			$this->clear_errors();
+			$order  = $this->issued_at_list( $this->order_for( 'Monthly' ) );
+			$sub_id = (int) $this->line( $order )->get_meta( '_wplm_subscription_id' );
+			$alter( $sub_id );
+			$order = $this->change( $order, '20000' );
+			$this->assertStringContainsString( 'Subscription #' . $sub_id . ' ' . $why[ $case ] . ', so the agreed amount cannot be changed here. Change its Recurring Amount on the subscription screen.', implode( ' ', $this->errors() ), "{$case}: refused." );
+			$this->assertEqualsWithDelta( 50000.0, (float) $order->get_total(), 0.001, "{$case}: the order is not changed." );
+			$this->assertSame( 50000.0, round( $this->subscription_items( $sub_id )[0]->line_total, 2 ), "{$case}: nor the subscription." );
+		}
+	}
+
+	public function test_the_amount_received_must_fit_and_the_invoice_goes_once_to_the_saved_address(): void {
+		$order = $this->issued_at_list( $this->order_for( 'Lifetime' ) );
+		$order = $this->save_screen( $order, array( AgreedAmount::RECEIVED_FIELD => '40000' ) );
+
+		// 40,000 received does not fit a 35,000 order: nothing changes, nothing is emailed.
+		$order = $this->change( $order, '35000', true, true );
+		$this->assertStringContainsString( 'the amount received (' . $this->money( 40000 ) . ') is more than the order total it would leave (' . $this->money( 35000 ) . ')', implode( ' ', $this->errors() ) );
+		$this->assertEqualsWithDelta( 50000.0, (float) $order->get_total(), 0.001 );
+		$this->assertSame( '', (string) $order->get_meta( AgreedAmount::ORDER_META ) );
+		$this->assertStringNotContainsString( 'Agreed amount changed', $this->notes( $order ) );
+		$this->assertSame( array(), $this->mails, 'No email on a refusal.' );
+		$this->clear_errors();
+
+		// Posted with a lower amount received, and a new billing email: changed, and the invoice goes to
+		// the address saved with it.
+		$order = $this->change(
+			$order,
+			'35000',
+			true,
+			true,
+			array(
+				AgreedAmount::RECEIVED_FIELD => '30000',
+				'_billing_email'             => 'accounts@example.org',
+			)
+		);
+		$this->assert_changed( 35000 );
+		$this->assertEqualsWithDelta( 35000.0, (float) $order->get_total(), 0.001 );
+		$this->assertSame( '30000', (string) $order->get_meta( AgreedAmount::RECEIVED_META ) );
+		$this->assertCount( 1, $this->mails );
+		$this->assertSame( 'accounts@example.org', is_array( $this->mails[0]['to'] ) ? $this->mails[0]['to'][0] : $this->mails[0]['to'] );
+
+		// The same amount again: nothing changes, no second email.
+		$order = $this->change( $order, '35000', true, true );
+		$this->assertSame( array( 'The agreed amount is already ' . $this->money( 35000 ) . ': nothing changed.' ), $this->errors() );
+		$this->assertCount( 1, $this->mails, 'No second email.' );
+		$this->assertSame( 1, substr_count( $this->notes( $order ), 'Agreed amount changed' ) );
+	}
+
+	public function test_a_coupon_applied_or_removed_after_a_change_keeps_the_agreed_amount(): void {
+		$this->coupon( 'after5000', 5000 );
+		$order = $this->change( $this->issued_at_list( $this->order_for( 'Lifetime' ) ), '35000' );
+		$this->assert_changed( 35000 );
+
+		$order = wc_get_order( $order->get_id() );
+		$order->apply_coupon( 'after5000' );
+		$order = wc_get_order( $order->get_id() );
+		$this->assertEqualsWithDelta( 35000.0, (float) $order->get_total(), 0.001, 'Applied: the agreed amount stays.' );
+		$this->assertEqualsWithDelta( 35000.0, (float) $this->line( $order )->get_total(), 0.001 );
+
+		$order->remove_coupon( 'after5000' );
+		$order = wc_get_order( $order->get_id() );
+		$this->assertEqualsWithDelta( 35000.0, (float) $order->get_total(), 0.001, 'Removed: the agreed amount stays.' );
+		$order->calculate_totals();
+		$this->assertEqualsWithDelta( 35000.0, (float) wc_get_order( $order->get_id() )->get_total(), 0.001, 'Recalculated: too.' );
 	}
 
 	public function test_after_the_keys_change_add_ons_still_waiting_on_an_issued_line_are_added_at_their_shares(): void {
@@ -1719,7 +1836,7 @@ class AgreedAmountTest extends TestCase {
 		$this->assertSame( '', (string) $this->line( $order )->get_meta( '_wplm_entitlement_ids' ), 'Its add-ons are still waiting.' );
 
 		$order = $this->change( $order, '21000' );
-		$this->assertSame( array(), $this->errors(), 'Waiting add-ons are not "no longer billed".' );
+		$this->assert_changed( 21000 );
 		$this->assertStringNotContainsString( 'no longer billed', $this->notes( $order ) );
 		$this->assertEqualsWithDelta( 19812.0, $this->sub_total( $order ), 0.001, 'The licence item now; the add-ons join at their shares.' );
 
