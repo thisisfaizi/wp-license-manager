@@ -6,6 +6,72 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
 
 ---
 
+## [1.4.0] - 2026-12-27
+
+### Added
+- **Agreed amount: sell a plan line below list price** (owner decision 2026-12-27). On the WooCommerce
+  order screen each line that sells a new licence has an *Agreed amount (what the customer pays). Leave
+  blank for list price.* field. Saved with the order, the line keeps its list price as its subtotal and
+  takes the agreed amount as its total, so the order, the admin screen and every email show
+  "Discount −30,000" and the lower total. An order note records "Agreed amount Rs 20,000 for … (list
+  Rs 50,000)" and what renewals bill.
+  - **When it applies:** on save, at `woocommerce_process_shop_order_meta` priority 35. WooCommerce saves
+    the items at 10 and the status at 40, so the order it then reads, completes and hands to the
+    Completed email already carries the new totals. Setting the amount and *Completed* in one save works,
+    and so does completing the order later from the orders list.
+  - **Renewals repeat it.** Fulfilment issues the licence at the agreed amount: a monthly or yearly
+    subscription's `recurring_total` and its item's `line_total` are the agreed amount, so every renewal
+    invoice, card charge and dunning retry bills it (they all read the subscription, never the package).
+    A lifetime licence is paid once.
+  - **Rules.** 0 up to the list price per billing period; a monthly or yearly licence may not be agreed at
+    0 (each renewal invoice would be for nothing). A **sign-up fee is waived**: the agreed amount is what
+    the customer pays now and at every renewal, the subtotal stays the list first payment (fee included),
+    and the cap is the price per period, so a renewal never costs more than list. **Extras keep their
+    price**; the discount comes off the licence type, and the agreed amount may not be below the extras.
+    On a lifetime licence, monthly / yearly extras renew at their own price on their add-ons
+    subscription. Works the same for packages built at purchase (dynamic plans).
+  - **Refused, with the reason under the line:** an add-on for a licence the customer already has, a
+    free-trial licence type, a quantity other than 1, an order with a coupon.
+  - **Locked once issued.** After the line's licence or subscription exists the amount is shown, not
+    edited, and a posted value is ignored. A live subscription's price is changed on its own screen
+    (License Manager → Subscriptions → Recurring Amount), as before.
+  - An invalid amount saves nothing, shows why, and keeps the order from being marked Completed on that
+    save, so a licence is never issued at a price nobody agreed.
+- **Amount received** (per order, optional) for part payments. Set, the order note, the admin order totals,
+  the customer's emails and My account show *Agreed · Received · Balance due* (agreed is the order total).
+  Blank means paid in full and shows nothing. It stays editable after the licence is issued, to record a
+  later payment, with an order note on every change. Stored as order meta `_wplm_amount_received`. The
+  licence is never held back for a balance, and renewals still bill the agreed amount.
+- **Licence keys in full for administrators.** The licences list keeps each key masked
+  (`ABCD••••WXYZ`) and adds **Show** and **Copy** for users with WPLM's manage capability
+  (`manage_options`). The full key reaches the browser only for them, in a `data-` attribute, and never
+  in a URL. New **Customer** (name and email, linked to the user) and **Order** (linked to the order)
+  columns.
+- The order screen's **Licence keys** box lists every licence whose `order_id` is the order (not only
+  those named in the order's meta), with Show / Copy, status and Edit / Revoke / Resend. Administrators
+  only, on the posts and the HPOS order screen.
+
+### Changed
+- The order screen's key box no longer prints the first 16 characters of each key, and is no longer shown
+  to users without `manage_options` (a shop manager can still edit orders).
+
+### Tests
+- `AgreedAmountTest` (13), driven through WooCommerce's own order-screen save (items save, this feature,
+  order-data save): the discount and totals, the Completed email's order object and mail text, the
+  subscription and renewal invoice at the agreed amount, the sign-up fee rule, blank and cleared,
+  validation blocking completion, the lock after fulfilment, refused lines, dynamic and extras lines, an
+  unreadable price never issuing at list, and amount received (three lines in the note, the screen and
+  the email; validation; later payments; renewals unaffected).
+- `LicenceKeyRevealTest` (4): administrators get Show / Copy and the new columns; a shop manager or editor
+  gets no full key anywhere in the HTML and no order box; the box lists exactly the order's licences by
+  `order_id`.
+- Mutation-checked: the save hook at 45 instead of 35, each fulfilment path without the agreed price, an
+  unreadable price falling back to list, no server-side lock, no status hold, no cap, the sign-up fee
+  kept, no received cap, a free monthly licence, an amount below the extras, the reveal or the box without
+  the capability, the box queried by the wrong column.
+
+---
+
 ## [1.3.2] - 2026-10-27
 
 ### Fixed
