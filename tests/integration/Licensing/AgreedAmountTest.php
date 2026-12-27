@@ -1414,6 +1414,22 @@ class AgreedAmountTest extends TestCase {
 		foreach ( $this->subscription_items( $sub_id ) as $sub_item ) {
 			$before[ $sub_item->id ] = (string) ( $sub_item->meta['extra_id'] ?? 'licence' );
 		}
+		// The same add-on bought again later, on another order, joins the same subscription: not this
+		// order's, so not repriced.
+		$other                        = $this->make( \WPLM\Repositories\SubscriptionRepository::class )->add_item(
+			$sub_id,
+			array(
+				'product_id' => $this->product->get_id(),
+				'line_total' => 1500,
+				'meta'       => array(
+					'addon'         => true,
+					'extra_id'      => 'module:factory',
+					'order_item_id' => 999999,
+				),
+			)
+		);
+		$before[ $other ]             = 'other order';
+		$this->make( \WPLM\Repositories\SubscriptionRepository::class )->update( $sub_id, array( 'recurring_total' => 56000 ) );
 
 		// 21,800 is 40%: licence 20,000, Factory 600, Assets 1,200.
 		$order = $this->change( $order, '21800' );
@@ -1421,7 +1437,7 @@ class AgreedAmountTest extends TestCase {
 		$this->assertEqualsWithDelta( 21800.0, (float) $order->get_total(), 0.001 );
 		$this->assertSame( '20000', (string) $this->line( $order )->get_meta( AgreedAmount::PRICE_META ) );
 		$sub = $this->make( \WPLM\Services\Subscriptions\SubscriptionService::class )->get( $sub_id );
-		$this->assertEqualsWithDelta( 21800.0, $sub->recurring_total, 0.001, 'The subscription bills the new amount.' );
+		$this->assertEqualsWithDelta( 23300.0, $sub->recurring_total, 0.001, 'The new amount, plus the other order\'s add-on.' );
 		$after = array();
 		foreach ( $this->subscription_items( $sub_id ) as $sub_item ) {
 			$after[ $before[ $sub_item->id ] ] = round( $sub_item->line_total, 2 );
@@ -1430,17 +1446,18 @@ class AgreedAmountTest extends TestCase {
 			array(
 				'licence'        => 20000.0,
 				'module:factory' => 600.0,
-				'module:assets'      => 1200.0,
+				'module:assets'  => 1200.0,
+				'other order'    => 1500.0,
 			),
 			$after,
-			'Each item its own new share (the same items, nothing added).'
+			'Each item its own new share (the same items, nothing added); the other order\'s item as it was.'
 		);
-		$this->assertEqualsWithDelta( 21800.0, (float) $this->make( SelfServiceRenewal::class )->create_renewal_order_object( $sub_id )->get_total(), 0.001, 'The next renewal.' );
+		$this->assertEqualsWithDelta( 23300.0, (float) $this->make( SelfServiceRenewal::class )->create_renewal_order_object( $sub_id )->get_total(), 0.001, 'The next renewal.' );
 		$processor = $this->make( RenewalProcessor::class );
-		$this->assertEqualsWithDelta( 21800.0, $processor->renewal_amount( $sub, $processor->items_paid_ahead( $sub ) ), 0.001, 'And a card renewal.' );
+		$this->assertEqualsWithDelta( 23300.0, $processor->renewal_amount( $sub, $processor->items_paid_ahead( $sub ) ), 0.001, 'And a card renewal.' );
 		$this->assertSame( $subs, $this->subscription_count( $order->get_customer_id() ), 'No new subscription.' );
 		$this->assertSame( '', $this->completed_email() );
-		$this->assertStringContainsString( 'Subscription #' . $sub_id . ' now bills ' . $this->money( 21800 ) . ' from its next renewal (was ' . $this->money( 54500 ) . ').', $this->notes( $order ) );
+		$this->assertStringContainsString( 'Subscription #' . $sub_id . ' now bills ' . $this->money( 23300 ) . ' from its next renewal (was ' . $this->money( 56000 ) . ').', $this->notes( $order ) );
 		$this->assertStringContainsString( 'Renews at ' . $this->money( 21800 ) . ', every month.', $this->notes( $order ) );
 	}
 
@@ -1509,10 +1526,18 @@ class AgreedAmountTest extends TestCase {
 		$order = $this->agreed( $order, '20000' );
 		$this->assertEqualsWithDelta( 50000.0, (float) $order->get_total(), 0.001 );
 
-		// Before the licence is issued the order's own field sets it; the change action does nothing.
+		// Before every licence is issued the order's own field sets it; the change action does nothing.
 		$open = $this->change( $this->order_for( 'Monthly' ), '20000' );
 		$this->assertSame( '', (string) $open->get_meta( AgreedAmount::ORDER_META ) );
 		$this->assertEqualsWithDelta( 50000.0, (float) $open->get_total(), 0.001 );
+		$part = $this->agreed( $this->two_line_order(), '40000' );
+		$this->fail_monthly_generator( true );
+		wc_get_order( $part->get_id() )->update_status( 'completed' );
+		$this->fail_monthly_generator( false );
+		$part = $this->change( wc_get_order( $part->get_id() ), '10000' );
+		$this->assertSame( '40000', (string) $part->get_meta( AgreedAmount::ORDER_META ), 'A partly issued order: not changed.' );
+		$this->assertEqualsWithDelta( 40000.0, (float) $part->get_total(), 0.001 );
+		$this->assertSame( 'ok', AgreedAmount::saved_split( $part )['state'] );
 	}
 
 	public function test_changing_an_issued_orders_amount_is_validated(): void {
@@ -1585,6 +1610,16 @@ class AgreedAmountTest extends TestCase {
 		$this->assertEqualsWithDelta( 4000.0, (float) $fee->get_total(), 0.001 );
 		$this->assertEqualsWithDelta( 7000.0, (float) $this->line( $fee )->get_subtotal(), 0.001, 'Subtotal: the list first payment it recorded.' );
 		$this->assertEqualsWithDelta( 4000.0, $this->sub_total( $fee ), 0.001 );
+
+		// An order agreed at 1.4.0 keeps the list prices its signed split weighed, whatever its lines say.
+		$signed = $this->agreed( $this->order_for( 'Monthly' ), '20000', array(), 'completed' );
+		$item   = $this->line( $signed );
+		$item->update_meta_data( AgreedAmount::LIST_META, '90000' );
+		$item->save();
+		$signed = $this->change( wc_get_order( $signed->get_id() ), '60000' );
+		$this->assertStringContainsString( 'more than the list price of the order\'s licences and add-ons (' . $this->money( 50000 ) . ')', implode( ' ', $this->errors() ) );
+		$this->assertEqualsWithDelta( 20000.0, (float) $signed->get_total(), 0.001 );
+		$this->clear_errors();
 
 		// A subscription whose items no longer match the order is left to its own screen.
 		$repo   = $this->make( \WPLM\Repositories\SubscriptionRepository::class );
