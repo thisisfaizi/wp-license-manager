@@ -8,6 +8,8 @@
 
 namespace WPLM\Integrations\WooCommerce;
 
+use WPLM\Repositories\SubscriptionRepository;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -58,9 +60,29 @@ defined( 'ABSPATH' ) || exit;
  *   Only users with WPLM's manage capability (`manage_options`, as for a subscription's Recurring
  *   Amount) see and set it: it sets what renewals bill. **The lock is per line**: an issued line's share
  *   is final; lines not yet issued can still be saved again or cleared (the amount then includes the
- *   issued shares, and must be at least their total). Once every licence line is issued the amount is
- *   shown, not edited, and a posted value is ignored. A live subscription's price is changed on its own
- *   screen (License Manager → Subscriptions → Recurring Amount).
+ *   issued shares, and must be at least their total). Once every licence line is issued the field is
+ *   shown, not edited, and a posted value is ignored.
+ *
+ * - **Change agreed amount** (an order whose licences are all issued, including one issued at list
+ *   price or before 1.4.0): an explicit action under the locked amount, with a required confirmation
+ *   ("I understand this changes the order total and future renewals") and an optional "Email the
+ *   customer the updated invoice" (off by default). The licence lines' totals become the new shares
+ *   (same split, same rules: 0 up to the list total per period, nothing that renews left free, a
+ *   quantity other than 1 or an add-on for an existing licence refused), the totals are recalculated
+ *   and the split is signed again; the subscription items of the order's monthly / yearly parts (the
+ *   licence's subscription, a lifetime licence's add-ons subscription) bill their new shares and each
+ *   recurring total is again the sum of its items. Nothing is issued again, no key is generated, the
+ *   status and the Completed email are not touched. Renewal orders already created and unpaid keep
+ *   their amounts; they are listed in the note and on the screen. An order issued without a split
+ *   (before 1.4.0, or at list price) is weighed at the list price its lines recorded (the subtotal,
+ *   less the extras and the sign-up fee charged at checkout). A coupon does not refuse here: nothing is
+ *   issued at the new price, and the amount typed is the licence lines' whole price. A free trial does
+ *   not either: its order line keeps what it charged at checkout and only its subscription bills the
+ *   new share. A line charged a sign-up fee is never taken below it. Refused, pointing to the
+ *   subscription's own Recurring Amount: a subscription switched to another plan, billed on another
+ *   schedule, or whose recurring amount is not the sum of its items (set by hand). The amount received
+ *   must fit the new total, or nothing changes. Once changed, an issued line keeps its share through a
+ *   coupon applied or removed afterwards ({@see keep_issued_shares()}).
  *
  * - **Amount received**: what the customer has paid so far. Blank is paid in full, which shows nothing.
  *   Set, the order note, the admin totals, the customer's emails and My account show "Agreed · Received ·
@@ -113,14 +135,30 @@ class AgreedAmount {
 	public const RECEIVED_FIELD = 'wplm_amount_received';
 	public const NONCE          = 'wplm_agreed_amount_nonce';
 
+	/** "Change agreed amount" on an issued order: the new amount, its confirmation, and the invoice email. */
+	public const CHANGE_FIELD   = 'wplm_change_agreed_total';
+	public const CHANGE_CONFIRM = 'wplm_change_agreed_confirm';
+	public const CHANGE_EMAIL   = 'wplm_change_agreed_email';
+
 	/** @var PlanCheckout */
 	private PlanCheckout $checkout;
 
+	/** @var SubscriptionRepository */
+	private SubscriptionRepository $subscriptions;
+
+	/** @var string[] What the last save wants the screen to show besides errors (unpaid renewals). */
+	private array $notices = array();
+
+	/** @var int The order whose updated invoice is emailed once WooCommerce has saved its billing details. */
+	private int $invoice_due = 0;
+
 	/**
-	 * @param PlanCheckout $checkout Knows each plan line's list price.
+	 * @param PlanCheckout                $checkout      Knows each plan line's list price.
+	 * @param SubscriptionRepository|null $subscriptions Subscriptions (their items are repriced with an issued order).
 	 */
-	public function __construct( PlanCheckout $checkout ) {
-		$this->checkout = $checkout;
+	public function __construct( PlanCheckout $checkout, ?SubscriptionRepository $subscriptions = null ) {
+		$this->checkout      = $checkout;
+		$this->subscriptions = $subscriptions ?? new SubscriptionRepository();
 	}
 
 	/** Register hooks. */
@@ -137,6 +175,63 @@ class AgreedAmount {
 		// Before the endpoint runs: WooCommerce saves a line (and its meta) before its pre-insert filter.
 		add_filter( 'rest_request_before_callbacks', array( $this, 'refuse_rest_request' ), 10, 3 );
 		add_filter( 'woocommerce_rest_prepare_shop_order_object', array( $this, 'hide_from_rest' ), 20 );
+		// An issued licence line keeps its agreed share through a coupon applied or removed afterwards (and
+		// "Recalculate"): WooCommerce resets line totals then.
+		add_action( 'woocommerce_order_after_calculate_totals', array( $this, 'keep_issued_shares' ), 10, 2 );
+	}
+
+	/**
+	 * `woocommerce_order_after_calculate_totals`: put every issued licence line of a signed split back at
+	 * its share, and total again, when something reset its total (WooCommerce recalculates coupons from
+	 * the subtotals when one is applied or removed). The agreed amount of an issued order changes only
+	 * through "Change agreed amount". A free trial's line (which keeps what it charged) is left alone.
+	 *
+	 * @param mixed $and_taxes Whether taxes were calculated.
+	 * @param mixed $order     The order.
+	 * @return void
+	 */
+	public function keep_issued_shares( $and_taxes, $order ): void {
+		static $busy = false;
+		if ( $busy || ! $order instanceof \WC_Order || '' === (string) $order->get_meta( self::SPLIT_META ) ) {
+			return;
+		}
+		$saved = self::saved_split( $order );
+		if ( 'ok' !== $saved['state'] ) {
+			return;
+		}
+		$decimals = max( 0, (int) wc_get_price_decimals() );
+		$slack    = max( 0.01, 0.5 * pow( 10, -$decimals ) );
+		$fixed    = array();
+		foreach ( $order->get_items() as $item_id => $item ) {
+			$entry = $saved['split']['lines'][ (string) $item_id ] ?? null;
+			if ( ! self::issued( $item ) || ! is_array( $entry ) || ! empty( $entry['kept'] )
+				|| ! is_numeric( $entry['shares']['licence'] ?? null ) || ! is_array( $entry['shares']['extras'] ?? null ) ) {
+				continue;
+			}
+			$share = round( (float) $entry['shares']['licence'] + array_sum( array_map( 'floatval', $entry['shares']['extras'] ) ), $decimals );
+			$ex    = self::ex_tax( $share, $item );
+			if ( abs( (float) $item->get_total() - $ex ) > $slack ) {
+				$fixed[] = sprintf(
+					/* translators: 1: product name, 2: agreed share, 3: the total it was given */
+					__( '"%1$s" kept at its agreed share %2$s (its total was set to %3$s).', 'wp-license-manager' ),
+					$item->get_name(),
+					self::money( $share, $order->get_currency() ),
+					self::money( self::with_tax( (float) $item->get_total(), (float) $item->get_total_tax(), $item ), $order->get_currency() )
+				);
+				$item->set_total( (string) $ex );
+			}
+		}
+		if ( array() === $fixed ) {
+			return;
+		}
+		unset( $and_taxes ); // Taxes are recalculated whatever the outer call did: a reset line keeps no hand-set tax.
+		$busy = true;
+		try {
+			$order->calculate_totals( true );
+		} finally {
+			$busy = false;
+		}
+		$order->add_order_note( __( 'WPLM:', 'wp-license-manager' ) . ' ' . implode( ' ', $fixed ) . ' ' . __( 'An issued order\'s agreed amount changes only through "Change agreed amount".', 'wp-license-manager' ) );
 	}
 
 	/** The line meta keys this feature owns. */
@@ -195,7 +290,8 @@ class AgreedAmount {
 
 	/**
 	 * Whether REST order data sets one of this feature's meta keys (on the order or a line) to anything
-	 * but its stored value. Sending a stored value back unchanged (a read-then-write round-trip) is fine.
+	 * but its stored value, or renames one of its rows (an entry with a row's `id` and another key).
+	 * Sending a stored value back unchanged (a read-then-write round-trip) is fine.
 	 *
 	 * @param int   $order_id The order (0: a new order).
 	 * @param mixed $data     Its request data.
@@ -207,11 +303,28 @@ class AgreedAmount {
 		}
 		$order   = $order_id > 0 ? wc_get_order( $order_id ) : null;
 		$order   = $order instanceof \WC_Order ? $order : null;
-		$differs = static function ( $meta, $holder ): bool {
-			if ( ! is_array( $meta ) || ! in_array( (string) ( $meta['key'] ?? '' ), array_merge( self::ITEM_KEYS, self::ORDER_KEYS ), true ) ) {
+		$own     = array_merge( self::ITEM_KEYS, self::ORDER_KEYS );
+		$differs = static function ( $meta, $holder ) use ( $own ): bool {
+			if ( ! is_array( $meta ) ) {
 				return false;
 			}
-			$stored = null === $holder ? '' : (string) $holder->get_meta( (string) $meta['key'] );
+			$key = (string) ( $meta['key'] ?? '' );
+			// An entry naming a stored meta row by id updates that row, key included: renaming one of this
+			// feature's rows (or another row to one of its keys) is a write of it.
+			if ( null !== $holder && ! empty( $meta['id'] ) ) {
+				foreach ( $holder->get_meta_data() as $row ) {
+					if ( (int) $row->id === (int) $meta['id'] ) {
+						if ( (string) $row->key !== $key && ( in_array( (string) $row->key, $own, true ) || in_array( $key, $own, true ) ) ) {
+							return true;
+						}
+						break;
+					}
+				}
+			}
+			if ( ! in_array( $key, $own, true ) ) {
+				return false;
+			}
+			$stored = null === $holder ? '' : (string) $holder->get_meta( $key );
 			$value  = $meta['value'] ?? '';
 			return ! is_scalar( $value ) || (string) $value !== $stored;
 		};
@@ -342,7 +455,9 @@ class AgreedAmount {
 	 *
 	 * The share comes from the split the order screen saved, and only when its signature holds; nothing
 	 * on the line, and no order meta written any other way, is trusted: with a bad signature nothing is
-	 * issued until the amount is saved again on the order screen. The split carries the list prices it
+	 * issued until the amount is saved again on the order screen. The one exception is a line already
+	 * issued (its add-ons retried): its share is read back from the line when the line's recorded shares
+	 * add up and are what it charged ({@see issued_entry()}), else it is refused too. The split carries the list prices it
 	 * was weighed at, so a list price changed since never moves a share. A line not yet issued is also refused unless the
 	 * order still takes an agreed amount for it (no coupon, quantity 1, no trial, not an add-on) and its
 	 * total is still its share — so a coupon added or removed, or a quantity or line total changed
@@ -362,6 +477,15 @@ class AgreedAmount {
 			return null;
 		}
 		if ( 'ok' !== $saved['state'] ) {
+			// An issued line (its add-ons still waiting) keeps the share it was sold at, read back from the
+			// line when the line confirms it ({@see issued_entry()}): no list price, no new save needed.
+			$entry = self::issued( $item ) ? self::issued_entry( $item ) : false;
+			if ( null === $entry ) {
+				return null;
+			}
+			if ( is_array( $entry ) ) {
+				return $entry['shares'];
+			}
 			// Neither the agreed price (unverifiable) nor list price (not what the order charges): stop, so
 			// the shop saves it again (which signs it again). Also after the site's salts change.
 			throw new \RuntimeException( __( 'the agreed amount must be saved again on the order screen: it was not saved there, was changed since, or the site\'s security keys changed', 'wp-license-manager' ) );
@@ -695,6 +819,7 @@ class AgreedAmount {
 					/* translators: 1: agreed amount, 2: list total */
 					? esc_html( sprintf( __( '%1$s (list %2$s). Locked: the licence is issued.', 'wp-license-manager' ), self::money( (float) $agreed, $cur ), self::money( (float) $order->get_meta( self::ORDER_LIST_META ), $cur ) ) )
 					: esc_html__( 'List price. Locked: the licence is issued.', 'wp-license-manager' );
+				$this->render_change( $order );
 			} else {
 				$plan  = self::plan_lines( $order, $this->checkout, true );
 				$fixed = self::issued_shares( $order );
@@ -746,6 +871,51 @@ class AgreedAmount {
 		echo '<input type="text" inputmode="decimal" style="width:8em" id="wplm-amount-received" name="' . esc_attr( self::RECEIVED_FIELD ) . '" value="' . esc_attr( (string) $order->get_meta( self::RECEIVED_META ) ) . '">';
 		wp_nonce_field( self::NONCE, self::NONCE, false );
 		echo '</td></tr>';
+	}
+
+	/**
+	 * "Change agreed amount" on an issued order: folded away until opened, then the new amount, the
+	 * confirmation it needs, and whether to email the customer the updated invoice (off by default).
+	 *
+	 * @param \WC_Order $order The order, every licence line issued.
+	 * @return void
+	 */
+	private function render_change( \WC_Order $order ): void {
+		$cur  = $order->get_currency();
+		$plan = $this->issued_plan( $order );
+		echo '<details class="wplm-change-agreed"><summary><a>' . esc_html__( 'Change agreed amount', 'wp-license-manager' ) . '</a></summary>';
+		if ( array() !== $plan['refused'] ) {
+			/* translators: %s: the lines that refuse it, and why */
+			echo '<span class="description">' . esc_html( sprintf( __( 'Cannot be changed: %s.', 'wp-license-manager' ), implode( '; ', $plan['refused'] ) ) ) . '</span>';
+			echo '</details>';
+			return;
+		}
+		$cap  = 0.0;
+		$list = 0.0;
+		$fee  = false;
+		foreach ( $plan['lines'] as $line ) {
+			$cap  += $line['terms']['cap'];
+			$list += $line['terms']['list'];
+			$fee   = $fee || $line['terms']['list'] > $line['terms']['cap'];
+		}
+		echo '<input type="text" inputmode="decimal" style="width:8em" id="wplm-change-agreed-total" name="' . esc_attr( self::CHANGE_FIELD ) . '" value="" placeholder="' . esc_attr( wc_format_localized_price( (string) $cap ) ) . '"><br>';
+		$hints = array(
+			/* translators: %s: list total of the order's licences and add-ons */
+			sprintf( __( 'List %s, licences and add-ons.', 'wp-license-manager' ), self::money( $list, $cur ) ),
+			__( 'The order total (a free trial\'s line keeps what it charged) and what its subscriptions bill from the next renewal change; no licence is issued again and no Completed email is sent.', 'wp-license-manager' ),
+		);
+		if ( $fee ) {
+			/* translators: %s: most it can be agreed at */
+			$hints[] = sprintf( __( 'Sign-up fees are waived; at most %s.', 'wp-license-manager' ), self::money( $cap, $cur ) );
+		}
+		$renewals = self::renewals_text( $this->unpaid_renewals( self::order_subscriptions( $order ) ) );
+		if ( '' !== $renewals ) {
+			$hints[] = $renewals;
+		}
+		echo '<span class="description">' . esc_html( implode( ' ', $hints ) ) . '</span><br>';
+		echo '<label><input type="checkbox" name="' . esc_attr( self::CHANGE_CONFIRM ) . '" value="1"> ' . esc_html__( 'I understand this changes the order total and future renewals', 'wp-license-manager' ) . '</label><br>';
+		echo '<label><input type="checkbox" name="' . esc_attr( self::CHANGE_EMAIL ) . '" value="1"> ' . esc_html__( 'Email the customer the updated invoice', 'wp-license-manager' ) . '</label>';
+		echo '</details>';
 	}
 
 	/**
@@ -832,9 +1002,26 @@ class AgreedAmount {
 		// received changes no price.
 		$agreed   = self::can_agree() && isset( $_POST[ self::FIELD ] ) && is_string( $_POST[ self::FIELD ] ) ? (string) wp_unslash( $_POST[ self::FIELD ] ) : null;
 		$received = isset( $_POST[ self::RECEIVED_FIELD ] ) ? (string) wp_unslash( $_POST[ self::RECEIVED_FIELD ] ) : null;
+		// "Change agreed amount" (an issued order): the field is posted even while folded away, so a blank
+		// one changes nothing.
+		$change = null;
+		if ( self::can_agree() && isset( $_POST[ self::CHANGE_FIELD ] ) && is_string( $_POST[ self::CHANGE_FIELD ] ) && '' !== trim( (string) wp_unslash( $_POST[ self::CHANGE_FIELD ] ) ) ) {
+			$change = array(
+				'amount'  => trim( (string) wp_unslash( $_POST[ self::CHANGE_FIELD ] ) ),
+				'confirm' => ! empty( $_POST[ self::CHANGE_CONFIRM ] ),
+				'email'   => ! empty( $_POST[ self::CHANGE_EMAIL ] ),
+			);
+		}
 		// phpcs:enable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
-		$errors = $this->save( $order, $agreed, $received );
+		$errors = $this->save( $order, $agreed, $received, $change );
+		foreach ( $this->notices as $notice ) {
+			\WC_Admin_Meta_Boxes::add_error( $notice ); // WooCommerce's only message after an order save.
+		}
+		if ( $this->invoice_due > 0 ) {
+			// After WooCommerce saves the billing details (40): the invoice goes to the address on the screen.
+			add_action( 'woocommerce_process_shop_order_meta', array( $this, 'send_due_invoice' ), 50, 1 );
+		}
 		if ( array() === $errors ) {
 			return;
 		}
@@ -851,27 +1038,662 @@ class AgreedAmount {
 	}
 
 	/**
+	 * `woocommerce_process_shop_order_meta` (50, added by a save that changed the agreed amount with
+	 * "Email the customer the updated invoice" ticked): email the invoice once WooCommerce has saved the
+	 * order's billing details.
+	 *
+	 * @param int $order_id The order.
+	 * @return void
+	 */
+	public function send_due_invoice( $order_id ): void {
+		remove_action( 'woocommerce_process_shop_order_meta', array( $this, 'send_due_invoice' ), 50 );
+		if ( $this->invoice_due !== (int) $order_id ) {
+			return;
+		}
+		$this->invoice_due = 0;
+		$order             = wc_get_order( (int) $order_id );
+		if ( $order instanceof \WC_Order ) {
+			$this->send_invoice( $order );
+		}
+	}
+
+	/**
 	 * Save the agreed amount for the whole order and the amount received (each the posted text, or null
-	 * when not posted). The amount received is then checked against the order total the agreed amount
-	 * leaves.
+	 * when not posted), or change the agreed amount of an issued order. The amount received is then
+	 * checked against the order total the agreed amount leaves.
 	 *
 	 * @param \WC_Order   $order    The order.
 	 * @param string|null $agreed   Posted agreed amount.
 	 * @param string|null $received Posted amount received.
+	 * @param array|null  $change   "Change agreed amount" on an issued order: amount (text), confirm, email.
 	 * @return string[] What was refused (empty: all saved).
 	 */
-	public function save( \WC_Order $order, ?string $agreed, ?string $received ): array {
-		$received = null === $received ? null : trim( $received );
+	public function save( \WC_Order $order, ?string $agreed, ?string $received, ?array $change = null ): array {
+		$this->notices     = array();
+		$this->invoice_due = 0;
+		$received          = null === $received ? null : trim( $received );
 		if ( null !== $received && '' !== $received && ( null === self::parse( $received ) || self::parse( $received ) < 0 ) ) {
 			return array( self::number_error( __( 'Amount received', 'wp-license-manager' ) ) ); // Nothing saved.
 		}
-		if ( null !== $agreed && ! self::order_locked( $order, $this->checkout ) ) {
+		$locked  = self::order_locked( $order, $this->checkout );
+		$changed = false;
+		if ( null !== $agreed && ! $locked ) {
 			$errors = $this->save_agreed( $order, trim( $agreed ) );
 			if ( array() !== $errors ) {
 				return $errors; // Nothing saved.
 			}
+		} elseif ( null !== $change && $locked ) {
+			$result = $this->change_issued( $order, (string) ( $change['amount'] ?? '' ), ! empty( $change['confirm'] ), $received );
+			if ( is_array( $result ) ) {
+				return $result; // Nothing saved.
+			}
+			$changed = true === $result;
 		}
-		return $this->save_received( $order, $received );
+		$errors = $this->save_received( $order, $received );
+		if ( $changed && ! empty( $change['email'] ) && array() === $errors ) {
+			$this->invoice_due = (int) $order->get_id();
+		}
+		return $errors;
+	}
+
+	// -------------------------------------------------------------------------
+	// Changing the agreed amount of an issued order
+	// -------------------------------------------------------------------------
+
+	/**
+	 * Change the agreed amount of an order whose licences are all issued (or set one on an order issued
+	 * at list price, before 1.4.0 too): the licence lines' totals become the new shares (their subtotals
+	 * stay at list), the order's totals are recalculated and the split is signed again, and each monthly
+	 * / yearly part bills its new share from the next renewal on its subscription (the licence's, and a
+	 * lifetime licence's add-ons subscription). Nothing is issued again, no key is generated, the status
+	 * is not touched (so no Completed email). Renewal orders already created and unpaid keep their
+	 * amounts: they are listed in the order note and on the screen.
+	 *
+	 * A line whose licence type started with a free trial keeps what it charged at checkout: only its
+	 * subscription changes. A line charged a sign-up fee at checkout is never taken below that fee. The
+	 * amount received (posted, or as stored) must fit the order total the change leaves, or nothing
+	 * changes.
+	 *
+	 * @param \WC_Order   $order    The order, every licence line issued.
+	 * @param string      $raw      The new amount as typed.
+	 * @param bool        $confirm  "I understand this changes the order total and future renewals" ticked.
+	 * @param string|null $received The amount received posted with it (null: not posted).
+	 * @return true|string|string[] True when changed, 'unchanged' when it already was that amount, else
+	 *                              what was refused.
+	 */
+	private function change_issued( \WC_Order $order, string $raw, bool $confirm, ?string $received = null ) {
+		$cur      = $order->get_currency();
+		$decimals = max( 0, (int) wc_get_price_decimals() );
+		$amount   = self::parse( $raw );
+		if ( null === $amount || $amount < 0 ) {
+			return array( self::number_error( __( 'The agreed amount', 'wp-license-manager' ) ) );
+		}
+		if ( ! $confirm ) {
+			return array( __( 'The agreed amount was not changed: tick "I understand this changes the order total and future renewals" to change it.', 'wp-license-manager' ) );
+		}
+		$plan = $this->issued_plan( $order );
+		if ( array() !== $plan['refused'] ) {
+			/* translators: %s: the lines that refuse it, and why */
+			return array( sprintf( __( 'The agreed amount cannot be changed: %s.', 'wp-license-manager' ), implode( '; ', $plan['refused'] ) ) );
+		}
+		if ( array() === $plan['lines'] ) {
+			return 'unchanged';
+		}
+		$problems = self::problems( $amount, $plan, $cur );
+		if ( array() !== $problems ) {
+			return $problems;
+		}
+		$shares = self::split( $amount, $plan['lines'] );
+		$fees   = array();
+		$lines  = array(); // The lines whose order total follows their share (not a free trial's).
+		foreach ( $plan['lines'] as $item_id => $line ) {
+			if ( ! empty( $line['terms']['kept'] ) ) {
+				continue;
+			}
+			$lines[ $item_id ] = $line;
+			$total             = round( $shares[ $item_id ]['licence'] + array_sum( $shares[ $item_id ]['extras'] ), $decimals );
+			if ( $line['terms']['charged_fee'] > 0 && $total < $line['terms']['charged_fee'] - 0.00001 ) {
+				$fees[] = sprintf(
+					/* translators: 1: product name, 2: sign-up fee, 3: the line's share */
+					__( '"%1$s" was charged a sign-up fee of %2$s at checkout, and this amount would take the line to %3$s. Enter more, or change the renewal amount on the subscription screen (License Manager → Subscriptions → Recurring Amount).', 'wp-license-manager' ),
+					$line['item']->get_name(),
+					self::money( $line['terms']['charged_fee'], $cur ),
+					self::money( $total, $cur )
+				);
+			}
+		}
+		if ( array() !== $fees ) {
+			return $fees;
+		}
+		$saved = self::saved_split( $order );
+		if ( 'ok' === $saved['state'] && abs( (float) $saved['split']['amount'] - $amount ) < 0.00005
+			&& self::same_shares( $saved['split'], $shares ) && self::totals_match( $lines, $shares ) ) {
+			/* translators: %s: agreed amount */
+			$this->notices[] = sprintf( __( 'The agreed amount is already %s: nothing changed.', 'wp-license-manager' ), self::money( $amount, $cur ) );
+			return 'unchanged';
+		}
+
+		// The amount received must fit the total the change leaves, before anything is written.
+		$total   = self::estimated_total( $order, $lines, $shares );
+		$current = (string) $order->get_meta( self::RECEIVED_META );
+		if ( null === $received ) {
+			$paid = is_numeric( $current ) ? (float) $current : null;
+		} else {
+			$paid = '' === $received ? null : self::parse( $received );
+		}
+		if ( null !== $paid && $paid > $total + 0.00001 ) {
+			return array(
+				sprintf(
+					/* translators: 1: amount received, 2: the order total the change would leave */
+					__( 'The agreed amount was not changed: the amount received (%1$s) is more than the order total it would leave (%2$s). Lower the amount received, or enter a higher agreed amount.', 'wp-license-manager' ),
+					self::money( $paid, $cur ),
+					self::money( $total, $cur )
+				),
+			);
+		}
+
+		$missing = array();
+		$subs    = $this->subscription_changes( $plan, $shares, $missing );
+		if ( is_string( $subs ) ) {
+			return array( $subs );
+		}
+
+		$was = 0.0;
+		foreach ( $plan['lines'] as $item_id => $line ) {
+			$entry = 'ok' === $saved['state'] ? ( $saved['split']['lines'][ (string) $item_id ] ?? null ) : null;
+			if ( is_array( $entry ) && is_numeric( $entry['shares']['licence'] ?? null ) && is_array( $entry['shares']['extras'] ?? null ) ) {
+				$was += (float) $entry['shares']['licence'] + array_sum( array_map( 'floatval', $entry['shares']['extras'] ) );
+			} elseif ( ! empty( $line['terms']['kept'] ) ) {
+				$was += $line['terms']['cap']; // A trial charged no price: it billed its list price per period.
+			} else {
+				$was += self::charged( $line['item'] );
+			}
+		}
+		$was = round( $was, $decimals );
+
+		$split = array(
+			'amount' => (float) wc_format_decimal( $amount, $decimals ),
+			'lines'  => array(),
+		);
+		$list  = 0.0;
+		$notes = array();
+		foreach ( $plan['lines'] as $item_id => $line ) {
+			$item  = $line['item'];
+			$terms = $line['terms'];
+			$share = $shares[ $item_id ];
+			$list += $terms['list'];
+			$entry = array(
+				'weights' => array(
+					'licence' => (float) $terms['licence'],
+					'extras'  => array_map( static fn( $extra ) => (float) $extra['amount'], $terms['items'] ),
+				),
+				'shares'  => $share,
+				'list'    => (float) $terms['list'],
+			);
+			if ( ! empty( $terms['kept'] ) ) {
+				$entry['kept'] = true; // The order line keeps what it charged; only renewals bill the share.
+				$renews        = $share['licence'];
+				foreach ( $terms['items'] as $n => $extra ) {
+					$renews += $extra['renews'] ? $share['extras'][ $n ] : 0.0;
+				}
+				$notes[] = sprintf(
+					/* translators: 1: product name, 2: what it charged at checkout, 3: renewal amount, 4: billing schedule */
+					__( '"%1$s" started with a free trial, so the order keeps what it charged at checkout (%2$s: nothing for the licence); its renewals bill %3$s, %4$s.', 'wp-license-manager' ),
+					$item->get_name(),
+					self::money( self::charged( $item ), $cur ),
+					self::money( $renews, $cur ),
+					$terms['schedule']
+				);
+			} else {
+				$this->write_line( $item, $terms, $share );
+				$notes[] = $this->line_note( $item, $terms, $share, $cur );
+			}
+			$split['lines'][ (string) $item_id ] = $entry;
+		}
+		$order->update_meta_data( self::ORDER_META, wc_format_decimal( $amount, $decimals ) );
+		$order->update_meta_data( self::ORDER_LIST_META, wc_format_decimal( $list, $decimals ) );
+		self::store_split( $order, $split );
+		if ( array() !== $lines ) {
+			$order->calculate_totals( wc_tax_enabled() ); // Only free trials: the order's totals are left as they were.
+		}
+
+		$notes = array_merge( $notes, $this->apply_subscription_changes( $subs ), $missing, $plan['notes'] );
+		if ( array() !== $order->get_coupon_codes() ) {
+			$notes[] = sprintf(
+				/* translators: %s: coupon codes */
+				__( 'The coupon (%s) stays on the order as it was at checkout; the agreed amount replaces the licence lines\' price.', 'wp-license-manager' ),
+				implode( ', ', $order->get_coupon_codes() )
+			);
+		}
+		$renewals = self::renewals_text( $this->unpaid_renewals( array_keys( $subs ) ) );
+		if ( '' !== $renewals ) {
+			$notes[] = $renewals;
+		}
+		// Shown after the save (WooCommerce's only message box there is its error box): first that the
+		// change was made.
+		$this->notices[] = trim(
+			sprintf(
+				/* translators: %s: new agreed amount */
+				__( 'Agreed amount changed to %s.', 'wp-license-manager' ),
+				self::money( $amount, $cur )
+			) . ' ' . implode( ' ', array_filter( array_merge( $missing, array( $renewals ) ) ) )
+		);
+		$user = wp_get_current_user();
+		$who  = $user instanceof \WP_User && $user->exists() ? ( '' !== (string) $user->display_name ? (string) $user->display_name : (string) $user->user_login ) : __( 'an unknown user', 'wp-license-manager' );
+		$order->add_order_note(
+			sprintf(
+				/* translators: 1: old amount, 2: new amount, 3: user, 4: list total */
+				__( 'WPLM: Agreed amount changed from %1$s to %2$s by %3$s (list %4$s). No licence was issued again.', 'wp-license-manager' ),
+				self::money( $was, $cur ),
+				self::money( $amount, $cur ),
+				$who,
+				self::money( $list, $cur )
+			) . ' ' . implode( ' ', $notes )
+		);
+		$order->save();
+		return true;
+	}
+
+	/**
+	 * The order total the new shares would leave: the order's total with each changed line's total (and
+	 * its tax, in proportion, or at the base rates when the line charged nothing) replaced.
+	 *
+	 * @param \WC_Order $order  The order.
+	 * @param array     $lines  The lines that change ({@see issued_plan()}).
+	 * @param array     $shares {@see split()}.
+	 * @return float
+	 */
+	private static function estimated_total( \WC_Order $order, array $lines, array $shares ): float {
+		$decimals = max( 0, (int) wc_get_price_decimals() );
+		$total    = (float) $order->get_total();
+		foreach ( $lines as $item_id => $line ) {
+			$item    = $line['item'];
+			$new_ex  = self::ex_tax( round( $shares[ $item_id ]['licence'] + array_sum( $shares[ $item_id ]['extras'] ), $decimals ), $item );
+			$old_ex  = (float) $item->get_total();
+			$old_tax = (float) $item->get_total_tax();
+			if ( $old_ex > 0 ) {
+				$new_tax = $old_tax * $new_ex / $old_ex;
+			} elseif ( wc_tax_enabled() && 'taxable' === $item->get_tax_status() ) {
+				$new_tax = array_sum( \WC_Tax::calc_tax( $new_ex, \WC_Tax::get_base_tax_rates( $item->get_tax_class() ), false ) );
+			} else {
+				$new_tax = 0.0;
+			}
+			$total += $new_ex + $new_tax - $old_ex - $old_tax;
+		}
+		return round( $total, $decimals );
+	}
+
+	/**
+	 * The licence lines of an issued order with what they are weighed at, and why the agreed amount
+	 * cannot be changed (a quantity other than 1, an add-on for a licence the customer already has).
+	 *
+	 * Weights: the ones the saved split recorded, when it is signed; otherwise (an order issued before
+	 * 1.4.0, at list price, or a split no longer signed) the list price the line recorded: its subtotal
+	 * (or its recorded list price), less the extras' list prices and the sign-up fee it was charged (its
+	 * subscription's; the licence type's current fee, noted, when there is none), is the licence type's
+	 * price per period. When that leaves nothing (a free trial charged no price at checkout) the licence
+	 * type's price is used.
+	 *
+	 * Each line's terms also carry `charged_fee` (the sign-up fee charged at checkout) and `kept` (a free
+	 * trial: the order line keeps what it charged).
+	 *
+	 * @param \WC_Order $order The order.
+	 * @return array{lines: array<int, array{item: \WC_Order_Item_Product, terms: array}>, refused: string[], notes: string[]}
+	 */
+	private function issued_plan( \WC_Order $order ): array {
+		$saved    = self::saved_split( $order );
+		$decimals = max( 0, (int) wc_get_price_decimals() );
+		$lines    = array();
+		$refused  = array();
+		$notes    = array();
+		foreach ( $order->get_items() as $item_id => $item ) {
+			if ( ! self::issued( $item ) ) {
+				continue;
+			}
+			$terms = $this->checkout->agreed_terms( $order, $item, true );
+			if ( null === $terms ) {
+				continue;
+			}
+			if ( is_wp_error( $terms ) ) {
+				/* translators: 1: product name, 2: reason */
+				$refused[] = sprintf( __( '"%1$s": %2$s', 'wp-license-manager' ), $item->get_name(), $terms->get_error_message() );
+				continue;
+			}
+			$sub_id  = (int) $item->get_meta( '_wplm_subscription_id' );
+			$sub     = $terms['recurring'] && $sub_id > 0 ? $this->subscriptions->find_by_id( $sub_id ) : null;
+			$charged = null !== $sub ? max( 0.0, (float) $sub->signup_fee ) : null; // The fee charged at checkout.
+			$entry   = 'ok' === $saved['state'] ? ( $saved['split']['lines'][ (string) $item_id ] ?? null ) : null;
+			$weights = is_array( $entry ) ? ( $entry['weights'] ?? null ) : null;
+			if ( is_array( $weights ) && empty( $entry['rebuilt'] ) && is_numeric( $weights['licence'] ?? null ) && is_array( $weights['extras'] ?? null )
+				&& count( $weights['extras'] ) === count( $terms['items'] ) && is_numeric( $entry['list'] ?? null ) ) {
+				$licence = (float) $weights['licence'];
+				$extras  = array_map( 'floatval', array_values( $weights['extras'] ) );
+				$list    = (float) $entry['list'];
+				$charged = $charged ?? 0.0;
+			} else {
+				$extras = array_map( static fn( $extra ) => (float) $extra['amount'], $terms['items'] );
+				$fee    = $charged ?? max( 0.0, $terms['list'] - $terms['cap'] );
+				if ( null === $charged && $fee > 0 ) {
+					$notes[] = sprintf(
+						/* translators: 1: product name, 2: sign-up fee */
+						__( '"%1$s": the sign-up fee charged at checkout is not recorded, so the licence type\'s current fee (%2$s) was taken off its list price.', 'wp-license-manager' ),
+						$item->get_name(),
+						self::money( $fee, $order->get_currency() )
+					);
+				}
+				$charged  = $fee;
+				$recorded = (string) $item->get_meta( self::LIST_META );
+				$recorded = is_numeric( $recorded ) ? (float) $recorded : self::with_tax( (float) $item->get_subtotal(), (float) $item->get_subtotal_tax(), $item );
+				$licence  = round( $recorded - $fee - array_sum( $extras ), $decimals );
+				$list     = $recorded;
+				if ( $licence < 0 || ( $licence <= 0 && $terms['licence'] > 0 ) ) {
+					$licence = $terms['licence'];
+					$list    = $fee + $licence + array_sum( $extras );
+				}
+			}
+			foreach ( array_keys( $terms['items'] ) as $n ) {
+				$terms['items'][ $n ]['amount'] = $extras[ $n ];
+			}
+			$terms['licence']     = round( $licence, $decimals );
+			$terms['extras']      = round( array_sum( $extras ), $decimals );
+			$terms['cap']         = round( $licence + array_sum( $extras ), $decimals );
+			$terms['list']        = round( $list, $decimals );
+			$terms['charged_fee'] = round( (float) $charged, $decimals );
+			// Sold with a free trial: fulfilment sets the subscription's trial end only then (whatever the
+			// licence type says now).
+			$terms['kept']           = $terms['recurring'] && null !== $sub && null !== $sub->trial_end && '' !== (string) $sub->trial_end;
+			$lines[ (int) $item_id ] = array(
+				'item'  => $item,
+				'terms' => $terms,
+			);
+		}
+		return array(
+			'lines'   => $lines,
+			'refused' => $refused,
+			'notes'   => $notes,
+		);
+	}
+
+	/**
+	 * Write a licence line's shares: the record for people, its subtotal at list and its total at its
+	 * share (saved).
+	 *
+	 * @param \WC_Order_Item_Product $item  The line.
+	 * @param array                  $terms Its terms.
+	 * @param array                  $share Its shares.
+	 * @return void
+	 */
+	private function write_line( $item, array $terms, array $share ): void {
+		$decimals = max( 0, (int) wc_get_price_decimals() );
+		$total    = round( $share['licence'] + array_sum( $share['extras'] ), $decimals );
+		$item->update_meta_data( self::AMOUNT_META, wc_format_decimal( $total, $decimals ) );
+		$item->update_meta_data( self::PRICE_META, wc_format_decimal( $share['licence'], $decimals ) );
+		if ( array() !== $terms['items'] ) {
+			$item->update_meta_data( self::EXTRAS_META, wp_json_encode( array_map( static fn( $v ) => (float) wc_format_decimal( $v, $decimals ), $share['extras'] ) ) );
+		} else {
+			$item->delete_meta_data( self::EXTRAS_META );
+		}
+		$item->update_meta_data( self::LIST_META, wc_format_decimal( $terms['list'], $decimals ) );
+		$item->set_subtotal( (string) self::ex_tax( $terms['list'], $item ) );
+		$item->set_total( (string) self::ex_tax( $total, $item ) );
+		$item->save();
+	}
+
+	/**
+	 * What each subscription item of the order's monthly / yearly parts bills after the change: the
+	 * licence type's item on the licence's subscription, and each renewing extra's item (on that
+	 * subscription, or on a lifetime licence's add-ons subscription). Items of other orders are never
+	 * touched. A renewing extra already added whose item is not on the subscription (removed since) has
+	 * nothing to change: it is named in `$missing`, for the note and the screen.
+	 *
+	 * @param array    $plan    {@see issued_plan()}.
+	 * @param array    $shares  {@see split()}.
+	 * @param string[] $missing Filled with what renews on the order but is not on a subscription.
+	 * @return array<int, array<int, float>>|string Subscription id => item id => new line total; or why not.
+	 */
+	private function subscription_changes( array $plan, array $shares, array &$missing ) {
+		$changes = array();
+		$expect  = array(); // Subscription id => array( interval, period ) as the order sold it.
+		$items   = array();
+		$read    = function ( int $sub_id ) use ( &$items ): array {
+			if ( ! isset( $items[ $sub_id ] ) ) {
+				$items[ $sub_id ] = $this->subscriptions->get_items( $sub_id );
+			}
+			return $items[ $sub_id ];
+		};
+		foreach ( $plan['lines'] as $item_id => $line ) {
+			$item  = $line['item'];
+			$terms = $line['terms'];
+			$share = $shares[ $item_id ];
+			$sub   = (int) $item->get_meta( '_wplm_subscription_id' );
+			if ( $terms['recurring'] && $sub > 0 ) {
+				$found = null;
+				$plain = array();
+				foreach ( $read( $sub ) as $sub_item ) {
+					if ( ! empty( $sub_item->meta['addon'] ) || ! empty( $sub_item->meta['adjustment'] ) ) {
+						continue;
+					}
+					$plain[] = $sub_item;
+					if ( (int) ( $sub_item->meta['order_item_id'] ?? 0 ) === (int) $item_id ) {
+						$found = $sub_item;
+					}
+				}
+				if ( null === $found && 1 === count( $plain ) && ! isset( $plain[0]->meta['order_item_id'] ) ) {
+					$found = $plain[0]; // Written before items named their order line.
+				}
+				if ( null === $found ) {
+					/* translators: 1: subscription id, 2: product name */
+					return sprintf( __( 'Subscription #%1$d no longer bills the licence type of "%2$s" (it was changed since), so the agreed amount cannot be changed here. Change its Recurring Amount on the subscription screen.', 'wp-license-manager' ), $sub, $item->get_name() );
+				}
+				$changes[ $sub ][ $found->id ] = $share['licence'];
+				$expect[ $sub ]                = array( max( 1, (int) $terms['pkg']->billing_interval ), (string) $terms['pkg']->billing_period );
+			}
+			$extras_sub = $terms['recurring'] ? $sub : (int) $item->get_meta( '_wplm_addons_subscription_id' );
+			// Extras still waiting (not added yet) are added later at the new shares the split now holds.
+			$added = '' !== (string) $item->get_meta( '_wplm_entitlement_ids' );
+			foreach ( $terms['items'] as $n => $extra ) {
+				if ( ! $extra['renews'] ) {
+					continue;
+				}
+				$matched = false;
+				foreach ( $extras_sub > 0 ? $read( $extras_sub ) : array() as $sub_item ) {
+					if ( ! empty( $sub_item->meta['addon'] ) && (int) ( $sub_item->meta['order_item_id'] ?? 0 ) === (int) $item_id
+						&& (string) ( $sub_item->meta['extra_id'] ?? '' ) === (string) $extra['id'] ) {
+						$changes[ $extras_sub ][ $sub_item->id ] = $share['extras'][ $n ];
+						$matched                                 = true;
+						if ( ! $terms['recurring'] && null !== $extra['cycle'] ) {
+							$expect[ $extras_sub ] = array( 1, (string) $extra['cycle'] );
+						}
+					}
+				}
+				if ( ! $matched && $added ) {
+					$missing[] = sprintf(
+						/* translators: %s: add-on label */
+						__( '%s is no longer billed on a subscription, so no renewal of it changed.', 'wp-license-manager' ),
+						'' !== $extra['label'] ? $extra['label'] : $item->get_name()
+					);
+				}
+			}
+		}
+		// A subscription that no longer bills what the order sold is left to its own screen: switched to
+		// another plan, billed on another schedule, or its recurring amount set by hand.
+		foreach ( array_keys( $changes ) as $sub_id ) {
+			$sub = $this->subscriptions->find_by_id( (int) $sub_id );
+			$sum = 0.0;
+			$why = '';
+			foreach ( $read( $sub_id ) as $sub_item ) {
+				$sum += $sub_item->line_total;
+				if ( '' === $why && ! empty( $sub_item->meta['adjustment'] ) ) {
+					$why = __( 'has an adjustment item (its recurring amount was changed by hand before an add-on was added)', 'wp-license-manager' );
+				}
+				if ( '' === $why && ! empty( $sub_item->meta['switched'] ) ) {
+					$why = __( 'was switched to another plan since', 'wp-license-manager' );
+				}
+			}
+			if ( '' === $why && null !== $sub && isset( $expect[ $sub_id ] )
+				&& ( max( 1, (int) $sub->billing_interval ) !== $expect[ $sub_id ][0] || (string) $sub->billing_period !== $expect[ $sub_id ][1] ) ) {
+				/* translators: %s: billing schedule, e.g. "every year" */
+				$why = sprintf( __( 'now bills %s, not as this order sold it', 'wp-license-manager' ), \WPLM\Services\AddonService::schedule( max( 1, (int) $sub->billing_interval ), (string) $sub->billing_period ) );
+			}
+			if ( '' === $why && null !== $sub && abs( (float) $sub->recurring_total - $sum ) > 0.005 ) {
+				/* translators: 1: recurring amount, 2: what its items add up to */
+				$why = sprintf( __( 'bills %1$s, set by hand (its items add up to %2$s)', 'wp-license-manager' ), self::money( (float) $sub->recurring_total, (string) $sub->currency ), self::money( $sum, (string) $sub->currency ) );
+			}
+			if ( '' !== $why ) {
+				/* translators: 1: subscription id, 2: why */
+				return sprintf( __( 'Subscription #%1$d %2$s, so the agreed amount cannot be changed here. Change its Recurring Amount on the subscription screen.', 'wp-license-manager' ), (int) $sub_id, $why );
+			}
+		}
+		return $changes;
+	}
+
+	/**
+	 * Write the new line totals onto the subscriptions; each recurring total is again the sum of its
+	 * items (as add-ons keep it).
+	 *
+	 * @param array<int, array<int, float>> $changes {@see subscription_changes()}.
+	 * @return string[] One note per subscription.
+	 */
+	private function apply_subscription_changes( array $changes ): array {
+		$notes = array();
+		foreach ( $changes as $sub_id => $totals ) {
+			$before = $this->subscriptions->find_by_id( (int) $sub_id );
+			foreach ( $totals as $sub_item_id => $total ) {
+				$this->subscriptions->update_item( (int) $sub_item_id, array( 'line_total' => round( (float) $total, 4 ) ) );
+			}
+			$sum = 0.0;
+			foreach ( $this->subscriptions->get_items( (int) $sub_id ) as $sub_item ) {
+				$sum += $sub_item->line_total;
+			}
+			$this->subscriptions->update( (int) $sub_id, array( 'recurring_total' => round( $sum, 4 ) ) );
+			$cur     = null !== $before ? (string) $before->currency : '';
+			$notes[] = sprintf(
+				/* translators: 1: subscription id, 2: new recurring amount, 3: old recurring amount */
+				__( 'Subscription #%1$d now bills %2$s from its next renewal (was %3$s).', 'wp-license-manager' ),
+				(int) $sub_id,
+				self::money( $sum, $cur ),
+				self::money( null !== $before ? (float) $before->recurring_total : 0.0, $cur )
+			);
+		}
+		return $notes;
+	}
+
+	/**
+	 * Renewal orders already created for these subscriptions and not paid (pending, on hold, failed):
+	 * the orders stamped with one of them (`_wplm_subscription_id` order meta, which only renewal orders
+	 * carry), newest 100 at most.
+	 *
+	 * @param int[] $sub_ids Subscription ids.
+	 * @return \WC_Order[]
+	 */
+	private function unpaid_renewals( array $sub_ids ): array {
+		global $wpdb;
+		$sub_ids = array_values( array_unique( array_filter( array_map( 'intval', $sub_ids ) ) ) );
+		if ( array() === $sub_ids ) {
+			return array();
+		}
+		$hpos   = class_exists( \Automattic\WooCommerce\Utilities\OrderUtil::class ) && \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled();
+		$table  = $hpos ? $wpdb->prefix . 'wc_orders_meta' : $wpdb->postmeta;
+		$column = $hpos ? 'order_id' : 'post_id';
+		$in     = implode( ',', array_fill( 0, count( $sub_ids ), '%s' ) );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.DirectDatabaseQuery -- table and column are WooCommerce's; values are placeholders.
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT DISTINCT {$column} FROM {$table} WHERE meta_key = '_wplm_subscription_id' AND meta_value IN ({$in}) ORDER BY {$column} DESC LIMIT 100",
+				array_map( 'strval', $sub_ids )
+			)
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.DirectDatabaseQuery
+		$found = array();
+		foreach ( (array) $ids as $id ) {
+			$o = wc_get_order( (int) $id );
+			if ( $o instanceof \WC_Order && in_array( $o->get_status(), array( 'pending', 'on-hold', 'failed' ), true )
+				&& '1' === (string) $o->get_meta( '_wplm_is_renewal' ) && in_array( (int) $o->get_meta( '_wplm_subscription_id' ), $sub_ids, true ) ) {
+				$found[ $o->get_id() ] = $o;
+			}
+		}
+		ksort( $found );
+		return array_values( $found );
+	}
+
+	/**
+	 * "Renewal orders already created and unpaid keep their amounts: #12 (Rs 50,000) …", or ''.
+	 *
+	 * @param \WC_Order[] $orders Unpaid renewal orders.
+	 * @return string
+	 */
+	private static function renewals_text( array $orders ): string {
+		if ( array() === $orders ) {
+			return '';
+		}
+		$list = array();
+		foreach ( $orders as $renewal ) {
+			$list[] = sprintf( '#%1$s (%2$s)', $renewal->get_order_number(), self::money( (float) $renewal->get_total(), $renewal->get_currency() ) );
+		}
+		/* translators: %s: renewal orders and their totals */
+		return sprintf( __( 'Renewal orders already created and unpaid keep their old amounts: %s. Change or cancel them by hand.', 'wp-license-manager' ), implode( ', ', $list ) );
+	}
+
+	/**
+	 * The subscriptions an order's issued licence lines bill on (the licence's, and add-ons').
+	 *
+	 * @param \WC_Order $order The order.
+	 * @return int[]
+	 */
+	private static function order_subscriptions( \WC_Order $order ): array {
+		$ids = array();
+		foreach ( $order->get_items() as $item ) {
+			foreach ( array( '_wplm_subscription_id', '_wplm_addons_subscription_id' ) as $key ) {
+				$id = (int) $item->get_meta( $key );
+				if ( $id > 0 ) {
+					$ids[ $id ] = $id;
+				}
+			}
+		}
+		return array_values( $ids );
+	}
+
+	/**
+	 * Email the customer WooCommerce's invoice / order details for the order (its new totals).
+	 *
+	 * @param \WC_Order $order The order.
+	 * @return void
+	 */
+	private function send_invoice( \WC_Order $order ): void {
+		if ( ! function_exists( 'WC' ) || ! WC()->mailer() ) {
+			return;
+		}
+		$emails = WC()->mailer()->get_emails();
+		if ( ! isset( $emails['WC_Email_Customer_Invoice'] ) ) {
+			return;
+		}
+		$emails['WC_Email_Customer_Invoice']->trigger( $order->get_id(), $order );
+		$order->add_order_note( __( 'WPLM: the updated invoice was emailed to the customer.', 'wp-license-manager' ) );
+	}
+
+	/**
+	 * What a line charges, as the shop enters prices (its total, plus its tax when prices include tax).
+	 *
+	 * @param \WC_Order_Item_Product $item The line.
+	 * @return float
+	 */
+	private static function charged( $item ): float {
+		return self::with_tax( (float) $item->get_total(), (float) $item->get_total_tax(), $item );
+	}
+
+	/**
+	 * An amount before tax as the shop enters prices: with its tax when prices include tax.
+	 *
+	 * @param float                  $amount Before tax.
+	 * @param float                  $tax    Its tax.
+	 * @param \WC_Order_Item_Product $item   The line.
+	 * @return float
+	 */
+	private static function with_tax( float $amount, float $tax, $item ): float {
+		if ( ! wc_tax_enabled() || ! wc_prices_include_tax() || 'taxable' !== $item->get_tax_status() ) {
+			return $amount;
+		}
+		return $amount + $tax;
 	}
 
 	/**
@@ -935,19 +1757,8 @@ class AgreedAmount {
 			$item  = $line['item'];
 			$terms = $line['terms'];
 			$share = $shares[ $item_id ];
-			$total = round( $share['licence'] + array_sum( $share['extras'] ), $decimals );
 			$list += $terms['list'];
-			$item->update_meta_data( self::AMOUNT_META, wc_format_decimal( $total, $decimals ) );
-			$item->update_meta_data( self::PRICE_META, wc_format_decimal( $share['licence'], $decimals ) );
-			if ( array() !== $terms['items'] ) {
-				$item->update_meta_data( self::EXTRAS_META, wp_json_encode( array_map( static fn( $v ) => (float) wc_format_decimal( $v, $decimals ), $share['extras'] ) ) );
-			} else {
-				$item->delete_meta_data( self::EXTRAS_META );
-			}
-			$item->update_meta_data( self::LIST_META, wc_format_decimal( $terms['list'], $decimals ) );
-			$item->set_subtotal( (string) self::ex_tax( $terms['list'], $item ) );
-			$item->set_total( (string) self::ex_tax( $total, $item ) );
-			$item->save();
+			$this->write_line( $item, $terms, $share );
 			$split['lines'][ (string) $item_id ] = array(
 				'weights' => array(
 					'licence' => (float) $terms['licence'],

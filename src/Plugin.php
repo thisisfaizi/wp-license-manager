@@ -557,7 +557,7 @@ final class Plugin {
 		$plan_checkout->register();
 
 		// "Agreed amount" per plan line and "Amount received" on the order screen.
-		( new Integrations\WooCommerce\AgreedAmount( $plan_checkout ) )->register();
+		( new Integrations\WooCommerce\AgreedAmount( $plan_checkout, $this->container->make( Repositories\SubscriptionRepository::class ) ) )->register();
 
 		// "Mark add-ons settled" on the order screen: closes add-on lines fulfilment refused for good.
 		( new Integrations\WooCommerce\AddonSettlement(

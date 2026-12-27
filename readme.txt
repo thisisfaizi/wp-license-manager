@@ -4,7 +4,7 @@ Tags: licensing, license key, woocommerce, software licensing, subscriptions
 Requires at least: 5.8
 Tested up to: 6.5
 Requires PHP: 8.0
-Stable tag: 1.4.0
+Stable tag: 1.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -103,6 +103,11 @@ The signing private key, encryption key, and HMAC secrets are stored as non-auto
 
 == Changelog ==
 
+= 1.4.1 =
+* New: Change agreed amount, for an order whose licences are already issued (including orders issued at list price, before 1.4.0). An explicit action on the order screen with a confirmation. It changes the order total and what the order's subscriptions bill from the next renewal. Nothing is issued again and no Completed email is sent. Unpaid renewal orders already created keep their amounts and are listed. Optionally emails the customer the updated invoice.
+* Fix: after the site's security keys change, add-ons still waiting on an issued licence line can be added at their agreed shares.
+* Fix: the REST API can no longer rename the agreed-amount meta by its row id.
+
 = 1.4.0 =
 * New: Agreed amount for an order's licences and add-ons on the WooCommerce order screen. Sell an order's licences and add-ons below list price: the amount is spread over them by list price, the order and its emails show the discount, and each monthly or yearly part renews at its share. A sign-up fee is waived.
 * New: Amount received on the order screen, for part payments. The order note, the order totals and the customer's emails show Agreed, Received and Balance due. Editable after the licence is issued.
@@ -162,6 +167,9 @@ The signing private key, encryption key, and HMAC secrets are stored as non-auto
 * Initial release: cryptographic licensing, device management, monitoring, revocation, native subscriptions, WooCommerce integration, and the full REST API.
 
 == Upgrade Notice ==
+
+= 1.4.1 =
+Adds Change agreed amount for orders whose licences are already issued. No database change.
 
 = 1.4.0 =
 Adds Agreed amount and Amount received to the order screen, and Show / Copy for licence keys. No database change.
