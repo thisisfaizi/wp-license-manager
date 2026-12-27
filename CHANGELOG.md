@@ -6,6 +6,54 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
 
 ---
 
+## [1.4.1] - 2026-12-27
+
+### Added
+- **Change agreed amount, for an order whose licences are already issued.** An order issued before
+  1.4.0, or at list price, showed "List price. Locked: the licence is issued", so a negotiated price
+  (say Rs 35,000 on a Rs 50,000 licence) could not be recorded. Under the locked amount on the order
+  screen there is now a *Change agreed amount* action, for administrators only (`manage_options`). It
+  opens the new amount, a required *I understand this changes the order total and future renewals*
+  box, and *Email the customer the updated invoice* (off by default). Without the confirmation nothing
+  changes.
+  - **The order.** Each licence line keeps its list price as its subtotal; its total becomes its share,
+    with the same proportional split and rounding as before. The totals are recalculated and the split
+    is signed again. The order note reads "Agreed amount changed from X to Y by <user>", with each
+    line's share and what it renews at. Amount received is measured against the new total.
+  - **Nothing is issued again.** Fulfilment does not run, no key is generated, the status is not
+    touched and the Completed email is not sent. When the invoice box is ticked, WooCommerce's
+    customer invoice / order details email goes to the customer.
+  - **Renewals.** On a monthly or yearly licence, the subscription's licence item and each renewing
+    add-on's item bill their new shares. On a lifetime licence, the add-ons subscription's items do the
+    same. Each recurring total is again the sum of its items. Items from other orders are not touched.
+    Renewal orders already created and unpaid keep their amounts. They are listed in the order note and
+    on the screen after the save, so they can be changed or cancelled by hand. A lifetime licence and
+    one-time add-ons only change the order.
+  - **Orders with no split** (issued before 1.4.0, or at list price) are weighed at the list price the
+    line recorded: its subtotal, less the extras' list prices and any sign-up fee, is the licence type's
+    price per period. A trial line charged no price at checkout, so it uses the licence type's price.
+  - **Rules.** The amount can be 0 up to the list total per billing period, and sign-up fees are waived.
+    Nothing that renews may be left at 0. A quantity other than 1, or an add-on for a licence the
+    customer already has, refuses the change. A subscription whose items no longer match the order is
+    refused, with a pointer to its own Recurring Amount: its licence item has moved to another line
+    (a plan switch), or its recurring amount was changed by hand.
+  - **A coupon does not refuse here.** It refuses an agreed amount on a line not yet issued so that a
+    licence never goes out at a price the order does not charge. Nothing is issued on an issued order.
+    WooCommerce locks a paid order's items, so the coupon came from checkout. The amount typed is the
+    licence lines' whole price and replaces what the coupon took off them. The note says the coupon
+    stays on the order as it was at checkout.
+  - **A free trial does not refuse either.** The subscription exists and bills the new share once the
+    trial ends.
+
+### Fixed
+- After the site's security keys change, an issued licence line whose add-ons are still waiting (their
+  first try failed) now adds them at the shares read back from the line, when the line confirms them.
+  Before, fulfilment refused them until the amount was saved again, and on a fully issued order the
+  amount can no longer be saved. A line not yet issued is still refused until the amount is saved again.
+- The REST API refused a write of the agreed-amount meta by key, but a `meta_data` entry naming one of
+  its rows by `id` with another key renamed the row. Such an entry is now refused on the order and on its
+  lines, and so is one that renames another row to one of these keys.
+
 ## [1.4.0] - 2026-12-27
 
 ### Added

@@ -2462,7 +2462,7 @@ class PlanCheckout {
 	 *   renewals), extras included — its weight when the agreed amount is spread;
 	 * - `licence`: the licence type's list price (its part of `cap`);
 	 * - `items`: each extra in snapshot order: `amount` (list), `renews` (joins the licence's
-	 *   subscription, or a monthly / yearly add-ons subscription on a lifetime licence), `label`;
+	 *   subscription, or a monthly / yearly add-ons subscription on a lifetime licence), `label`, `id`;
 	 * - `extras`: the extras' list total;
 	 * - `pkg`: the licence type at list price; `recurring` and `schedule` (every month) for the note.
 	 *
@@ -2470,11 +2470,16 @@ class PlanCheckout {
 	 * for a plan line that cannot take an agreed amount: an add-on for a licence the customer already
 	 * has, a free-trial licence type, a quantity other than 1, an order with a coupon.
 	 *
-	 * @param \WC_Order              $order The order.
-	 * @param \WC_Order_Item_Product $item  The line.
+	 * For a line already issued (`$issued`, the agreed amount changed afterwards) a free trial and a
+	 * coupon do not refuse: nothing is issued at the new price, so neither can make a licence go out at
+	 * a price the order does not charge ({@see AgreedAmount}).
+	 *
+	 * @param \WC_Order              $order  The order.
+	 * @param \WC_Order_Item_Product $item   The line.
+	 * @param bool                   $issued The line is issued: only quantity and add-on lines refuse.
 	 * @return array{list: float, cap: float, licence: float, items: array[], extras: float, pkg: Package, recurring: bool, schedule: string}|\WP_Error|null
 	 */
-	public function agreed_terms( \WC_Order $order, $item ) {
+	public function agreed_terms( \WC_Order $order, $item, bool $issued = false ) {
 		if ( ! $item instanceof \WC_Order_Item_Product ) {
 			return null;
 		}
@@ -2522,6 +2527,7 @@ class PlanCheckout {
 						'cycle'  => isset( $extra['cycle'] ) && is_string( $extra['cycle'] ) ? $extra['cycle'] : null,
 						'term'   => null !== ( $extra['term_days'] ?? null ),
 						'label'  => (string) ( $extra['label'] ?? $extra['id'] ?? '' ),
+						'id'     => (string) ( $extra['id'] ?? '' ),
 					);
 				}
 			}
@@ -2534,10 +2540,10 @@ class PlanCheckout {
 		if ( 1 !== (int) $item->get_quantity() ) {
 			return new \WP_Error( 'wplm_agreed_quantity', __( 'its quantity is not 1. Set the quantity to 1 first', 'wp-license-manager' ) );
 		}
-		if ( $pkg->is_recurring() && $pkg->trial_days > 0 ) {
+		if ( ! $issued && $pkg->is_recurring() && $pkg->trial_days > 0 ) {
 			return new \WP_Error( 'wplm_agreed_trial', __( 'its licence type starts with a free trial. Change the recurring amount on the subscription instead, once it exists', 'wp-license-manager' ) );
 		}
-		if ( array() !== $order->get_coupon_codes() ) {
+		if ( ! $issued && array() !== $order->get_coupon_codes() ) {
 			return new \WP_Error( 'wplm_agreed_coupon', __( 'the order has a coupon. Remove the coupon first: the agreed amount is the whole discount', 'wp-license-manager' ) );
 		}
 
