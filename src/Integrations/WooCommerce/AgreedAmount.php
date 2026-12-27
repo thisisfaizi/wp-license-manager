@@ -36,7 +36,11 @@ defined( 'ABSPATH' ) || exit;
  *   and each extra at its saved share ({@see PlanCheckout::extras_at_agreed_amount()}), so a monthly or
  *   yearly licence's subscription, and a lifetime licence's monthly / yearly add-ons subscription, bill —
  *   and renew at — the discounted prices ({@see verified_shares()}). A split without a valid signature
- *   (order meta written any other way) is ignored, with an order note: list price. A line not yet issued
+ *   (order meta written any other way, or the site's security keys changed since) issues nothing: the
+ *   order note asks for the amount to be saved again on the order screen, which signs it again. When
+ *   the signature no longer holds, the shares of lines already issued are read back from the lines
+ *   themselves (only if their recorded shares match what they charged; else the amount cannot be
+ *   changed), never dropped. A line not yet issued
  *   is refused (the note says why; completing again retries) unless the order still takes an agreed
  *   amount for it and its total is still its share: a coupon, quantity or line total changed afterwards
  *   never issues a licence at a price the order does not charge. The shares are the saved ones, so a list
@@ -132,6 +136,7 @@ class AgreedAmount {
 		add_filter( 'woocommerce_hidden_order_itemmeta', array( $this, 'hidden_item_meta' ) );
 		// Before the endpoint runs: WooCommerce saves a line (and its meta) before its pre-insert filter.
 		add_filter( 'rest_request_before_callbacks', array( $this, 'refuse_rest_request' ), 10, 3 );
+		add_filter( 'woocommerce_rest_prepare_shop_order_object', array( $this, 'hide_from_rest' ), 20 );
 	}
 
 	/** The line meta keys this feature owns. */
@@ -164,41 +169,103 @@ class AgreedAmount {
 	public function refuse_rest_request( $response, $handler, $request ) {
 		unset( $handler );
 		if ( is_wp_error( $response ) || ! $request instanceof \WP_REST_Request
-			|| 1 !== preg_match( '#^/wc/v[0-9]+/orders#', (string) $request->get_route() ) ) {
+			|| 1 !== preg_match( '#^/wc/v[0-9]+/orders(?:/([0-9]+))?#', (string) $request->get_route(), $m ) ) {
 			return $response;
 		}
-		if ( self::writes_own_meta( $request->get_params() ) ) {
-			return new \WP_Error( 'wplm_agreed_amount_rest', __( 'The agreed amount is set on the order screen only.', 'wp-license-manager' ), array( 'status' => 400 ) );
+		$params = $request->get_params();
+		$orders = array();
+		if ( isset( $m[1] ) && '' !== $m[1] ) {
+			$orders[] = array( (int) $m[1], $params );
+		} elseif ( 1 === preg_match( '#/batch$#', (string) $request->get_route() ) ) {
+			foreach ( array( 'create', 'update' ) as $op ) {
+				foreach ( (array) ( $params[ $op ] ?? array() ) as $entry ) {
+					$orders[] = array( 'update' === $op && is_array( $entry ) ? (int) ( $entry['id'] ?? 0 ) : 0, $entry );
+				}
+			}
+		} else {
+			$orders[] = array( 0, $params );
+		}
+		foreach ( $orders as list( $order_id, $data ) ) {
+			if ( self::changes_own_meta( $order_id, $data ) ) {
+				return new \WP_Error( 'wplm_agreed_amount_rest', __( 'The agreed amount is set on the order screen only.', 'wp-license-manager' ), array( 'status' => 400 ) );
+			}
 		}
 		return $response;
 	}
 
 	/**
-	 * Whether request data has a `meta_data` entry for one of this feature's keys, at any depth (an
-	 * order, its lines, a batch of orders).
+	 * Whether REST order data sets one of this feature's meta keys (on the order or a line) to anything
+	 * but its stored value. Sending a stored value back unchanged (a read-then-write round-trip) is fine.
 	 *
-	 * @param mixed $data Request data.
-	 * @param int   $depth How deep this is.
+	 * @param int   $order_id The order (0: a new order).
+	 * @param mixed $data     Its request data.
 	 * @return bool
 	 */
-	private static function writes_own_meta( $data, int $depth = 0 ): bool {
-		if ( ! is_array( $data ) || $depth > 6 ) {
+	private static function changes_own_meta( int $order_id, $data ): bool {
+		if ( ! is_array( $data ) ) {
 			return false;
 		}
-		$own = array_merge( self::ITEM_KEYS, self::ORDER_KEYS );
-		foreach ( $data as $key => $value ) {
-			if ( 'meta_data' === $key && is_array( $value ) ) {
-				foreach ( $value as $meta ) {
-					if ( is_array( $meta ) && in_array( (string) ( $meta['key'] ?? '' ), $own, true ) ) {
-						return true;
-					}
-				}
+		$order   = $order_id > 0 ? wc_get_order( $order_id ) : null;
+		$order   = $order instanceof \WC_Order ? $order : null;
+		$differs = static function ( $meta, $holder ): bool {
+			if ( ! is_array( $meta ) || ! in_array( (string) ( $meta['key'] ?? '' ), array_merge( self::ITEM_KEYS, self::ORDER_KEYS ), true ) ) {
+				return false;
 			}
-			if ( is_array( $value ) && self::writes_own_meta( $value, $depth + 1 ) ) {
+			$stored = null === $holder ? '' : (string) $holder->get_meta( (string) $meta['key'] );
+			$value  = $meta['value'] ?? '';
+			return ! is_scalar( $value ) || (string) $value !== $stored;
+		};
+		foreach ( (array) ( $data['meta_data'] ?? array() ) as $meta ) {
+			if ( $differs( $meta, $order ) ) {
 				return true;
 			}
 		}
+		foreach ( (array) ( $data['line_items'] ?? array() ) as $line ) {
+			$item = null !== $order && is_array( $line ) && ! empty( $line['id'] ) ? $order->get_item( (int) $line['id'] ) : null;
+			foreach ( (array) ( is_array( $line ) ? ( $line['meta_data'] ?? array() ) : array() ) as $meta ) {
+				if ( $differs( $meta, $item instanceof \WC_Order_Item ? $item : null ) ) {
+					return true;
+				}
+			}
+		}
 		return false;
+	}
+
+	/**
+	 * `woocommerce_rest_prepare_shop_order_object`: leave this feature's meta out of REST responses (the
+	 * order's and its lines'), so a tool that reads an order and writes it back never sends it.
+	 *
+	 * @param mixed $response The response.
+	 * @return mixed
+	 */
+	public function hide_from_rest( $response ) {
+		if ( ! $response instanceof \WP_REST_Response ) {
+			return $response;
+		}
+		$data = $response->get_data();
+		if ( ! is_array( $data ) ) {
+			return $response;
+		}
+		$own  = array_merge( self::ITEM_KEYS, self::ORDER_KEYS );
+		$keep = static fn( array $metas ): array => array_values(
+			array_filter(
+				$metas,
+				static function ( $meta ) use ( $own ): bool {
+					$key = is_array( $meta ) ? ( $meta['key'] ?? '' ) : ( is_object( $meta ) ? ( $meta->key ?? '' ) : '' );
+					return ! in_array( (string) $key, $own, true );
+				}
+			)
+		);
+		if ( is_array( $data['meta_data'] ?? null ) ) {
+			$data['meta_data'] = $keep( $data['meta_data'] );
+		}
+		foreach ( (array) ( $data['line_items'] ?? array() ) as $i => $line ) {
+			if ( is_array( $line ) && is_array( $line['meta_data'] ?? null ) ) {
+				$data['line_items'][ $i ]['meta_data'] = $keep( $line['meta_data'] );
+			}
+		}
+		$response->set_data( $data );
+		return $response;
 	}
 
 	// -------------------------------------------------------------------------
@@ -274,9 +341,9 @@ class AgreedAmount {
 	 * snapshot order), or null when it sells at list price.
 	 *
 	 * The share comes from the split the order screen saved, and only when its signature holds; nothing
-	 * on the line, and no order meta written any other way, is trusted (a split with a bad signature
-	 * sells at list price, with an order note). The split carries the list prices it was weighed at, so
-	 * a list price changed since never moves a share. A line not yet issued is also refused unless the
+	 * on the line, and no order meta written any other way, is trusted: with a bad signature nothing is
+	 * issued until the amount is saved again on the order screen. The split carries the list prices it
+	 * was weighed at, so a list price changed since never moves a share. A line not yet issued is also refused unless the
 	 * order still takes an agreed amount for it (no coupon, quantity 1, no trial, not an add-on) and its
 	 * total is still its share — so a coupon added or removed, or a quantity or line total changed
 	 * afterwards, never issues a licence at a price the order does not charge. A line already issued
@@ -286,7 +353,8 @@ class AgreedAmount {
 	 * @param \WC_Order_Item_Product $item     The line being fulfilled.
 	 * @param PlanCheckout           $checkout Knows each line's terms.
 	 * @return array{licence: float, extras: float[]}|null
-	 * @throws \RuntimeException When the line has a saved share but the order no longer matches it.
+	 * @throws \RuntimeException When the line has a saved share but the order no longer matches it, or the
+	 *                           agreed amount's signature does not hold.
 	 */
 	public static function verified_shares( \WC_Order $order, $item, PlanCheckout $checkout ): ?array {
 		$saved = self::saved_split( $order );
@@ -294,12 +362,9 @@ class AgreedAmount {
 			return null;
 		}
 		if ( 'ok' !== $saved['state'] ) {
-			static $noted = array();
-			if ( ! isset( $noted[ $order->get_id() ] ) ) {
-				$noted[ $order->get_id() ] = true;
-				$order->add_order_note( __( 'WPLM: the agreed amount on this order was not saved from the order screen (or was changed since), so it is ignored: licences are issued at list price.', 'wp-license-manager' ) );
-			}
-			return null;
+			// Neither the agreed price (unverifiable) nor list price (not what the order charges): stop, so
+			// the shop saves it again (which signs it again). Also after the site's salts change.
+			throw new \RuntimeException( __( 'the agreed amount must be saved again on the order screen: it was not saved there, was changed since, or the site\'s security keys changed', 'wp-license-manager' ) );
 		}
 		$entry = $saved['split']['lines'][ (string) $item->get_id() ] ?? null;
 		if ( ! is_array( $entry ) || ! is_numeric( $entry['shares']['licence'] ?? null ) || ! is_array( $entry['shares']['extras'] ?? null ) ) {
@@ -633,9 +698,12 @@ class AgreedAmount {
 			} else {
 				$plan  = self::plan_lines( $order, $this->checkout, true );
 				$fixed = self::issued_shares( $order );
-				$cap   = $fixed['amount'];
-				$list  = $fixed['list'];
-				$fee   = false;
+				if ( '' !== $fixed['error'] ) {
+					$plan['refused'][] = $fixed['error'];
+				}
+				$cap  = $fixed['amount'];
+				$list = $fixed['list'];
+				$fee  = false;
 				foreach ( $plan['lines'] as $line ) {
 					$cap  += $line['terms']['cap'];
 					$list += $line['terms']['list'];
@@ -818,10 +886,13 @@ class AgreedAmount {
 		$plan  = self::plan_lines( $order, $this->checkout, true ); // Lines not yet issued.
 		$fixed = self::issued_shares( $order );                     // Issued lines keep their shares.
 		$saved = self::saved_split( $order );
+		if ( '' !== $fixed['error'] ) {
+			return array( $fixed['error'] );
+		}
 
 		if ( '' === $raw ) {
 			if ( 'none' !== $saved['state'] || $this->has_shares( $order ) ) {
-				$this->clear( $order );
+				$this->clear( $order, $fixed );
 			}
 			return array();
 		}
@@ -916,19 +987,78 @@ class AgreedAmount {
 			'amount' => 0.0,
 			'list'   => 0.0,
 			'lines'  => array(),
+			'error'  => '',
 		);
-		if ( 'ok' !== $saved['state'] ) {
-			return $out;
-		}
 		foreach ( $order->get_items() as $item_id => $item ) {
-			$entry = $saved['split']['lines'][ (string) $item_id ] ?? null;
-			if ( is_array( $entry ) && self::issued( $item ) ) {
+			if ( ! self::issued( $item ) ) {
+				continue;
+			}
+			if ( 'ok' === $saved['state'] ) {
+				$entry = $saved['split']['lines'][ (string) $item_id ] ?? null;
+			} else {
+				// The signature no longer holds (the site's security keys changed, or meta was edited): read
+				// the share back from what the line actually charged, never drop it.
+				$entry = self::issued_entry( $item );
+				if ( false === $entry ) {
+					$out['error'] = sprintf(
+						/* translators: %s: product name */
+						__( 'The share of the licence already issued for "%s" cannot be confirmed (the agreed amount\'s signature no longer holds and the line does not show what it was sold at), so the agreed amount cannot be changed on this order.', 'wp-license-manager' ),
+						$item->get_name()
+					);
+					return $out;
+				}
+			}
+			if ( is_array( $entry ) ) {
 				$out['amount']                    += (float) ( $entry['shares']['licence'] ?? 0 ) + array_sum( array_map( 'floatval', (array) ( $entry['shares']['extras'] ?? array() ) ) );
 				$out['list']                      += (float) ( $entry['list'] ?? 0 );
 				$out['lines'][ (string) $item_id ] = $entry;
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * An issued line's split entry read back from the line itself, when the saved split cannot be
+	 * trusted: null when it was sold at list price (no agreed share), false when it cannot be confirmed.
+	 * The shares recorded on the line are taken only when they add up to its share and the line's total
+	 * is that share (what the order charged for it).
+	 *
+	 * @param \WC_Order_Item_Product $item The issued line.
+	 * @return array|null|false
+	 */
+	private static function issued_entry( $item ) {
+		$amount = (string) $item->get_meta( self::AMOUNT_META );
+		if ( '' === $amount ) {
+			return null;
+		}
+		$price  = (string) $item->get_meta( self::PRICE_META );
+		$extras = (string) $item->get_meta( self::EXTRAS_META );
+		$extras = '' === $extras ? array() : json_decode( $extras, true );
+		if ( ! is_numeric( $amount ) || ! is_numeric( $price ) || ! is_array( $extras ) ) {
+			return false;
+		}
+		foreach ( $extras as $value ) {
+			if ( ! is_numeric( $value ) ) {
+				return false;
+			}
+		}
+		$extras   = array_map( 'floatval', array_values( $extras ) );
+		$decimals = max( 0, (int) wc_get_price_decimals() );
+		$slack    = max( 0.01, 0.5 * pow( 10, -$decimals ) );
+		$total    = round( (float) $price + array_sum( $extras ), $decimals );
+		if ( abs( $total - (float) $amount ) > $slack || abs( (float) $item->get_total() - self::ex_tax( $total, $item ) ) > $slack ) {
+			return false;
+		}
+		$shares = array(
+			'licence' => (float) $price,
+			'extras'  => $extras,
+		);
+		return array(
+			'weights' => $shares, // Not known any more; an issued line's weights are never used.
+			'shares'  => $shares,
+			'list'    => (float) $item->get_meta( self::LIST_META ),
+			'rebuilt' => true,
+		);
 	}
 
 	/**
@@ -1083,11 +1213,11 @@ class AgreedAmount {
 	 * extras).
 	 *
 	 * @param \WC_Order $order The order.
+	 * @param array     $fixed {@see issued_shares()}.
 	 * @return void
 	 */
-	private function clear( \WC_Order $order ): void {
+	private function clear( \WC_Order $order, array $fixed ): void {
 		$cur   = $order->get_currency();
-		$fixed = self::issued_shares( $order );
 		$freed = 0.0;
 		foreach ( $order->get_items() as $item ) {
 			if ( ! $item instanceof \WC_Order_Item_Product || self::issued( $item ) || '' === (string) $item->get_meta( self::AMOUNT_META ) ) {

@@ -45,9 +45,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
     type, a quantity other than 1, an order with a coupon. One refused line refuses the order's agreed
     amount.
   - **Only the order screen's save makes an agreed amount.** The order stores the split as saved (the
-    amount, and per line the list prices it was weighed at and its shares) with an HMAC over it. A split
-    without a valid signature (order meta written any other way, e.g. through the HPOS custom-fields
-    box) is ignored at fulfilment, with an order note: list price.
+    amount, and per line the list prices it was weighed at and its shares) with an HMAC over it. With no
+    valid signature (order meta written any other way, e.g. through the HPOS custom-fields box, or the
+    site's security keys changed since) nothing is issued, neither at the agreed price nor at list price
+    (which the order does not charge): the order note asks for the amount to be saved again on the order
+    screen, which signs it again, and completing again retries.
+  - **Issued shares are never dropped.** If the signature no longer holds on a partly issued order, a
+    re-save reads each issued line's share back from the line itself, taken only when its recorded shares
+    add up and match what the line charged; otherwise the save (and clearing) is refused with the reason.
   - **Fulfilment trusts nothing on the lines.** It issues each line at its saved share. A line not yet
     issued is refused (the order note says why; completing again retries) unless the order still takes
     an agreed amount for it (no coupon, quantity 1, no trial, not an add-on) and its total is still its
@@ -60,8 +65,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
     issued can still be saved again (the amount includes the issued shares and must be at least their
     total) or cleared, while issued lines keep their shares.
   - **The stored meta is protected.** The line meta is hidden from (and so refused by) the line meta
-    editor. A WooCommerce orders REST request (batch included) that writes any of this meta is refused
-    with 400 before the endpoint runs, so nothing is stored.
+    editor. The meta is left out of WooCommerce's REST order responses (order and lines), and an orders
+    request (batch included) that changes any of it is refused with 400 before the endpoint runs, so
+    nothing is stored. Sending a stored value back unchanged (a read-then-write round-trip) is accepted.
   - **Who.** Only WPLM's manage capability (`manage_options`, as for a subscription's Recurring Amount)
     sees and sets the agreed amount: it sets what renewals bill. A shop manager still records the amount
     received.
@@ -96,7 +102,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
   key masked, with Show / Copy for administrators.
 
 ### Tests
-- `AgreedAmountTest` (27), driven through WooCommerce's own order-screen save (items save, this feature,
+- `AgreedAmountTest` (30), driven through WooCommerce's own order-screen save (items save, this feature,
   order-data save): the discount and totals, the Completed email's order object and mail text, the
   subscription and renewal invoice at the agreed amount, the sign-up fee rule, blank and cleared,
   validation blocking completion, the lock after fulfilment, refused lines, dynamic lines; extras: the
@@ -112,7 +118,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
 - `LicenceKeyRevealTest` (4): administrators get Show / Copy and the new columns; a shop manager or editor
   gets no full key anywhere in the HTML and no order box; the box lists exactly the order's licences by
   `order_id`.
-- Mutation-checked on the final code (35 mutants, all caught): the save hook at 45 instead of 35, each
+- Mutation-checked on the final code (42 mutants, all caught): an invalid signature falling back to list
+  price, issued shares not read back (or read back without either check) when the signature fails, an
+  unconfirmable issued share not refusing the save, the meta left in REST responses, a REST round-trip
+  of a stored value refused, the save hook at 45 instead of 35, each
   fulfilment path without the agreed price, the extras fulfilled at list instead of their shares, the
   line's stored price trusted, the signature not checked, the order meta not matched to the split, no
   terms re-check and no line-total check for a line not yet issued, a whole-order lock instead of per
