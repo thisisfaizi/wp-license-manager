@@ -1498,10 +1498,14 @@ class AgreedAmountTest extends TestCase {
 	public function test_an_unpaid_renewal_already_created_keeps_its_amount_and_is_listed(): void {
 		$order   = $this->issued_at_list( $this->order_for( 'Monthly' ) );
 		$sub_id  = (int) $this->line( $order )->get_meta( '_wplm_subscription_id' );
+		$closed  = $this->make( SelfServiceRenewal::class )->create_renewal_order_object( $sub_id );
+		$closed->set_status( 'cancelled' );
+		$closed->save();
 		$renewal = $this->make( SelfServiceRenewal::class )->create_renewal_order_object( $sub_id );
 		$this->assertEqualsWithDelta( 50000.0, (float) $renewal->get_total(), 0.001 );
 		$listed = '#' . $renewal->get_order_number() . ' (' . $this->money( 50000 ) . ')';
 		$this->assertStringContainsString( $listed, $this->render( $order ), 'Shown before the change.' );
+		$this->assertStringNotContainsString( '#' . $closed->get_order_number() . ' (', $this->render( $order ), 'A cancelled renewal is not unpaid.' );
 
 		$order = $this->change( $order, '20000' );
 		$this->assertEqualsWithDelta( 20000.0, (float) $order->get_total(), 0.001 );
@@ -1761,6 +1765,22 @@ class AgreedAmountTest extends TestCase {
 		$this->assertSame( array( 'The agreed amount is already ' . $this->money( 35000 ) . ': nothing changed.' ), $this->errors() );
 		$this->assertCount( 1, $this->mails, 'No second email.' );
 		$this->assertSame( 1, substr_count( $this->notes( $order ), 'Agreed amount changed' ) );
+		$this->clear_errors();
+
+		// Should the total the change leaves still not fit (tax rounding the estimate missed), the amount
+		// received is refused and nothing is emailed.
+		$lower = static function ( $and_taxes, $o ) {
+			unset( $and_taxes );
+			if ( '34000' === (string) $o->get_meta( AgreedAmount::ORDER_META ) ) {
+				$o->set_total( 29000 ); // Only the total the change itself calculates.
+			}
+		};
+		add_action( 'woocommerce_order_after_calculate_totals', $lower, 20, 2 );
+		$this->change( $order, '34000', true, true, array( AgreedAmount::RECEIVED_FIELD => '30000' ) );
+		remove_action( 'woocommerce_order_after_calculate_totals', $lower, 20 );
+		$this->assertStringContainsString( $this->money( 30000 ), implode( ' ', $this->errors() ) );
+		$this->assertStringNotContainsString( 'would leave', implode( ' ', $this->errors() ), 'Past the estimate: refused when the amount received is saved.' );
+		$this->assertCount( 1, $this->mails, 'No email when the save has an error.' );
 	}
 
 	public function test_a_coupon_applied_or_removed_after_a_change_keeps_the_agreed_amount(): void {
