@@ -1165,7 +1165,7 @@ class AgreedAmountTest extends TestCase {
 		update_option( 'woocommerce_prices_include_tax', 'yes' );
 		update_option( 'woocommerce_tax_display_cart', 'incl' );
 		update_option( 'woocommerce_default_country', 'PK' );
-		\WC_Tax::_insert_tax_rate(
+		$rate = \WC_Tax::_insert_tax_rate(
 			array(
 				'tax_rate_country'  => '',
 				'tax_rate'          => '16.0000',
@@ -1194,6 +1194,24 @@ class AgreedAmountTest extends TestCase {
 		$this->assertGreaterThan( 0.0, (float) $order->get_total_tax(), 'Tax is still charged on what is paid.' );
 		$sub = $this->make( \WPLM\Services\Subscriptions\SubscriptionService::class )->get( (int) $this->line( $order )->get_meta( '_wplm_subscription_id' ) );
 		$this->assertEqualsWithDelta( 20000.0, $sub->recurring_total, 0.001, 'The subscription carries the agreed amount as entered.' );
+
+		// The issued line's total and tax edited by hand, then totalled without taxes (as the order
+		// screen's item save does): the line goes back to its share and its tax is calculated again.
+		$item = $this->line( $order );
+		$item->set_total( '1000' );
+		$item->set_taxes(
+			array(
+				'total'    => array( $rate => '5' ),
+				'subtotal' => array( $rate => (string) ( 50000 - 50000 / 1.16 ) ),
+			)
+		);
+		$item->save();
+		$order = wc_get_order( $order->get_id() );
+		$order->calculate_totals( false );
+		$order = wc_get_order( $order->get_id() );
+		$this->assertEqualsWithDelta( 20000.0, (float) $order->get_total(), 0.011, 'The agreed amount, tax included, again.' );
+		$this->assertEqualsWithDelta( 20000.0 - 20000 / 1.16, (float) $this->line( $order )->get_total_tax(), 1.0, 'Its tax recalculated, not the 5 set by hand.' );
+		$this->assertStringContainsString( 'kept at its agreed share ' . $this->money( 20000 ), $this->notes( $order ) );
 	}
 
 	// ---------------------------------------------------------------------------------------------
@@ -1820,6 +1838,42 @@ class AgreedAmountTest extends TestCase {
 		$this->assertEqualsWithDelta( 35000.0, (float) $order->get_total(), 0.001, 'Removed: the agreed amount stays.' );
 		$order->calculate_totals();
 		$this->assertEqualsWithDelta( 35000.0, (float) wc_get_order( $order->get_id() )->get_total(), 0.001, 'Recalculated: too.' );
+
+		// A line total edited by hand goes back to its share, and the order note says so once.
+		$item = $this->line( $order );
+		$item->set_total( '12345' );
+		$item->save();
+		$order = wc_get_order( $order->get_id() );
+		$order->calculate_totals();
+		$order = wc_get_order( $order->get_id() );
+		$this->assertEqualsWithDelta( 35000.0, (float) $order->get_total(), 0.001 );
+		$this->assertSame( 1, substr_count( $this->notes( $order ), 'kept at its agreed share ' . $this->money( 35000 ) . ' (its total was set to ' . $this->money( 12345 ) . ')' ) );
+	}
+
+	public function test_whether_a_line_was_a_free_trial_is_read_from_its_subscription_not_the_licence_type_now(): void {
+		global $wpdb;
+		$table = $wpdb->prefix . 'wplm_packages';
+
+		// R4: sold with a trial, the trial taken off the licence type since: the line still keeps its 0.
+		$trial = $this->issued_at_list( $this->order_for( 'Monthly with trial' ) );
+		$wpdb->update( $table, array( 'trial_days' => 0 ), array( 'id' => $this->package( 'Monthly with trial' )->id ) );
+		wp_cache_flush();
+		$trial = $this->change( $trial, '4000' );
+		$this->assert_changed( 4000 );
+		$this->assertEqualsWithDelta( 0.0, (float) $this->line( $trial )->get_total(), 0.001, 'The trial line keeps what it charged.' );
+		$this->assertEqualsWithDelta( 0.0, (float) $trial->get_total(), 0.001 );
+		$this->assertEqualsWithDelta( 4000.0, $this->sub_total( $trial ), 0.001 );
+
+		// R4b: sold without a trial, a trial added to the licence type since: the line follows its share
+		// and the order agrees with the subscription.
+		$paid = $this->issued_at_list( $this->order_for( 'Monthly' ) );
+		$wpdb->update( $table, array( 'trial_days' => 14 ), array( 'id' => $this->package( 'Monthly' )->id ) );
+		wp_cache_flush();
+		$paid = $this->change( $paid, '20000' );
+		$this->assert_changed( 20000 );
+		$this->assertEqualsWithDelta( 20000.0, (float) $this->line( $paid )->get_total(), 0.001 );
+		$this->assertEqualsWithDelta( 20000.0, (float) $paid->get_total(), 0.001, 'The order total follows the share.' );
+		$this->assertEqualsWithDelta( 20000.0, $this->sub_total( $paid ), 0.001, 'And agrees with the subscription.' );
 	}
 
 	public function test_after_the_keys_change_add_ons_still_waiting_on_an_issued_line_are_added_at_their_shares(): void {

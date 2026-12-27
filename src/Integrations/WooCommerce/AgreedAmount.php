@@ -201,27 +201,37 @@ class AgreedAmount {
 		}
 		$decimals = max( 0, (int) wc_get_price_decimals() );
 		$slack    = max( 0.01, 0.5 * pow( 10, -$decimals ) );
-		$fix      = false;
+		$fixed    = array();
 		foreach ( $order->get_items() as $item_id => $item ) {
 			$entry = $saved['split']['lines'][ (string) $item_id ] ?? null;
 			if ( ! self::issued( $item ) || ! is_array( $entry ) || ! empty( $entry['kept'] )
 				|| ! is_numeric( $entry['shares']['licence'] ?? null ) || ! is_array( $entry['shares']['extras'] ?? null ) ) {
 				continue;
 			}
-			$ex = self::ex_tax( round( (float) $entry['shares']['licence'] + array_sum( array_map( 'floatval', $entry['shares']['extras'] ) ), $decimals ), $item );
+			$share = round( (float) $entry['shares']['licence'] + array_sum( array_map( 'floatval', $entry['shares']['extras'] ) ), $decimals );
+			$ex    = self::ex_tax( $share, $item );
 			if ( abs( (float) $item->get_total() - $ex ) > $slack ) {
+				$fixed[] = sprintf(
+					/* translators: 1: product name, 2: agreed share, 3: the total it was given */
+					__( '"%1$s" kept at its agreed share %2$s (its total was set to %3$s).', 'wp-license-manager' ),
+					$item->get_name(),
+					self::money( $share, $order->get_currency() ),
+					self::money( self::with_tax( (float) $item->get_total(), (float) $item->get_total_tax(), $item ), $order->get_currency() )
+				);
 				$item->set_total( (string) $ex );
-				$fix = true;
 			}
 		}
-		if ( $fix ) {
-			$busy = true;
-			try {
-				$order->calculate_totals( (bool) $and_taxes );
-			} finally {
-				$busy = false;
-			}
+		if ( array() === $fixed ) {
+			return;
 		}
+		unset( $and_taxes ); // Taxes are recalculated whatever the outer call did: a reset line keeps no hand-set tax.
+		$busy = true;
+		try {
+			$order->calculate_totals( true );
+		} finally {
+			$busy = false;
+		}
+		$order->add_order_note( __( 'WPLM:', 'wp-license-manager' ) . ' ' . implode( ' ', $fixed ) . ' ' . __( 'An issued order\'s agreed amount changes only through "Change agreed amount".', 'wp-license-manager' ) );
 	}
 
 	/** The line meta keys this feature owns. */
@@ -1384,12 +1394,14 @@ class AgreedAmount {
 			foreach ( array_keys( $terms['items'] ) as $n ) {
 				$terms['items'][ $n ]['amount'] = $extras[ $n ];
 			}
-			$terms['licence']        = round( $licence, $decimals );
-			$terms['extras']         = round( array_sum( $extras ), $decimals );
-			$terms['cap']            = round( $licence + array_sum( $extras ), $decimals );
-			$terms['list']           = round( $list, $decimals );
-			$terms['charged_fee']    = round( (float) $charged, $decimals );
-			$terms['kept']           = $terms['recurring'] && (int) $terms['pkg']->trial_days > 0;
+			$terms['licence']     = round( $licence, $decimals );
+			$terms['extras']      = round( array_sum( $extras ), $decimals );
+			$terms['cap']         = round( $licence + array_sum( $extras ), $decimals );
+			$terms['list']        = round( $list, $decimals );
+			$terms['charged_fee'] = round( (float) $charged, $decimals );
+			// Sold with a free trial: fulfilment sets the subscription's trial end only then (whatever the
+			// licence type says now).
+			$terms['kept']           = $terms['recurring'] && null !== $sub && null !== $sub->trial_end && '' !== (string) $sub->trial_end;
 			$lines[ (int) $item_id ] = array(
 				'item'  => $item,
 				'terms' => $terms,

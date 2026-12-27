@@ -48,14 +48,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
   - **A sign-up fee charged at checkout stays charged:** the line is never taken below it.
   - **Coupons afterwards.** Once changed, an issued licence line keeps its share when a coupon is
     applied or removed (or the order is recalculated): WooCommerce resets line totals then, and the
-    shares are put back. The amount changes only through Change agreed amount.
+    shares are put back, with taxes recalculated. A line total edited by hand goes back too, and the
+    order note says so. The amount changes only through Change agreed amount.
   - **A coupon does not refuse here.** It refuses an agreed amount on a line not yet issued so that a
     licence never goes out at a price the order does not charge. Nothing is issued on an issued order.
     WooCommerce locks a paid order's items, so the coupon came from checkout. The amount typed is the
     licence lines' whole price and replaces what the coupon took off them. The note says the coupon
     stays on the order as it was at checkout.
   - **A free trial does not refuse either.** Its order line keeps what it charged at checkout
-    (nothing for the licence); only its subscription bills the new share. The note says so.
+    (nothing for the licence); only its subscription bills the new share. The note says so. Whether
+    a line was sold with a trial is read from its subscription (its trial end), not from the licence
+    type as it is now.
 
 ### Fixed
 - After the site's security keys change, an issued licence line whose add-ons are still waiting (their
