@@ -1,6 +1,6 @@
 <?php
 /**
- * Agreed amount (a plan line sold below list price) and amount received, on the order screen.
+ * Agreed amount (an order's licences sold below list price) and amount received, on the order screen.
  *
  * @package WPLM\Tests
  */
@@ -89,6 +89,7 @@ class AgreedAmountTest extends TestCase {
 		$this->product = $this->create_plan_product( $this->plan['plan_id'] );
 		$this->admin   = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		wp_set_current_user( $this->admin );
+		$this->clear_errors(); // WooCommerce keeps screen errors in a static.
 		reset_phpmailer_instance();
 		// WooCommerce's emails hook themselves in once per request, when the mailer is first made; the
 		// suite restores hooks after every test. Hook them in again, as the mailer does.
@@ -168,7 +169,7 @@ class AgreedAmountTest extends TestCase {
 	 * with WooCommerce's items save (10) and order-data save (40) beside this feature's (35).
 	 *
 	 * @param \WC_Order   $order  The order.
-	 * @param array       $fields Posted fields (wplm_agreed_amount[...], wplm_amount_received).
+	 * @param array       $fields Posted fields (wplm_agreed_total, wplm_amount_received).
 	 * @param string|null $status Status chosen on the screen (default: unchanged).
 	 * @return \WC_Order The order read again.
 	 */
@@ -212,8 +213,7 @@ class AgreedAmountTest extends TestCase {
 	}
 
 	private function agreed( \WC_Order $order, string $amount, array $more = array(), ?string $status = null ): \WC_Order {
-		$item = $this->line( $order );
-		return $this->save_screen( $order, array( AgreedAmount::FIELD => array( $item->get_id() => $amount ) ) + $more, $status );
+		return $this->save_screen( $order, array( AgreedAmount::FIELD => $amount ) + $more, $status );
 	}
 
 	private function notes( \WC_Order $order ): string {
@@ -278,8 +278,9 @@ class AgreedAmountTest extends TestCase {
 		$this->assertStringContainsString( $this->money( 30000 ), $email, 'Discount.' );
 		$this->assertMatchesRegularExpression( '/Total:\s*' . preg_quote( $this->money( 20000 ), '/' ) . '/u', $email );
 
-		$this->assertStringContainsString( 'Agreed amount ' . $this->money( 20000 ) . ' for "Licensed product" (list ' . $this->money( 50000 ) . ').', $this->notes( $order ) );
-		$this->assertStringContainsString( 'Paid once.', $this->notes( $order ), 'A lifetime licence is paid once.' );
+		$this->assertSame( '20000', (string) $order->get_meta( AgreedAmount::ORDER_META ) );
+		$this->assertStringContainsString( 'Agreed amount ' . $this->money( 20000 ) . ' for the whole order (list ' . $this->money( 50000 ) . ').', $this->notes( $order ) );
+		$this->assertStringContainsString( 'The licence is paid once.', $this->notes( $order ), 'A lifetime licence is paid once.' );
 	}
 
 	public function test_a_monthly_licence_sold_at_an_agreed_amount_bills_it_on_its_subscription_and_every_renewal(): void {
@@ -304,14 +305,14 @@ class AgreedAmountTest extends TestCase {
 		$this->assertEqualsWithDelta( 20000.0, (float) $renewal->get_total(), 0.001, 'The renewal invoice is the agreed amount.' );
 		$processor = $this->make( RenewalProcessor::class );
 		$this->assertEqualsWithDelta( 20000.0, $processor->renewal_amount( $sub, $processor->items_paid_ahead( $sub ) ), 0.001 );
-		$this->assertStringContainsString( 'Renewals bill ' . $this->money( 20000 ) . ', every month.', $this->notes( $order ) );
+		$this->assertStringContainsString( 'Renews at ' . $this->money( 20000 ) . ', every month.', $this->notes( $order ) );
 	}
 
 	public function test_a_sign_up_fee_is_waived_and_the_cap_is_the_price_per_period(): void {
 		$order = $this->order_for( 'Yearly with fee' );
 		$order = $this->agreed( $order, '6000' ); // Above 5,000 a year, below the 7,000 first payment.
 		$this->assertSame( '', (string) $this->line( $order )->get_meta( AgreedAmount::AMOUNT_META ), 'Refused: a renewal would cost more than list.' );
-		$this->assertStringContainsString( 'more than its list price per billing period', implode( ' ', $this->errors() ) );
+		$this->assertStringContainsString( 'per billing period (' . $this->money( 5000 ) . '); sign-up fees are waived', implode( ' ', $this->errors() ) );
 		$this->clear_errors();
 
 		$order = $this->agreed( $order, '4000', array(), 'completed' );
@@ -340,6 +341,8 @@ class AgreedAmountTest extends TestCase {
 		$item  = $this->line( $order );
 		$this->assertSame( '', (string) $item->get_meta( AgreedAmount::AMOUNT_META ) );
 		$this->assertSame( '', (string) $item->get_meta( AgreedAmount::PRICE_META ) );
+		$this->assertSame( '', (string) $order->get_meta( AgreedAmount::ORDER_META ) );
+		$this->assertEqualsWithDelta( 50000.0, (float) $item->get_total(), 0.001 );
 		$this->assertEqualsWithDelta( 50000.0, (float) $order->get_total(), 0.001 );
 		$this->assertStringContainsString( 'agreed amount removed', $this->notes( $order ) );
 
@@ -387,11 +390,18 @@ class AgreedAmountTest extends TestCase {
 		$this->feature()->render_item( $item->get_id(), $this->line( $order ), null );
 		$html = ob_get_clean();
 		$this->assertStringContainsString( 'Locked: the licence is issued.', $html );
-		$this->assertStringNotContainsString( '<input', $html, 'Read-only.' );
+		ob_start();
+		$this->feature()->render_totals( $order->get_id() );
+		$html = ob_get_clean();
+		$this->assertStringContainsString( 'Locked: the licence is issued.', $html );
+		$this->assertStringNotContainsString( 'name="wplm_agreed_total"', $html, 'Read-only.' );
 
 		ob_start();
-		$this->feature()->render_item( $item->get_id(), $this->line( $this->order_for( 'Monthly' ) ), null );
-		$this->assertStringContainsString( 'name="wplm_agreed_amount[', ob_get_clean(), 'Before fulfilment: a field.' );
+		$this->feature()->render_totals( $this->order_for( 'Monthly' )->get_id() );
+		$html = ob_get_clean();
+		$this->assertStringContainsString( 'name="wplm_agreed_total"', $html, 'Before fulfilment: one field for the whole order.' );
+		$this->assertStringContainsString( 'Agreed amount (whole order, what the customer pays)', $html );
+		$this->assertStringContainsString( 'Leave blank for list price.', $html );
 	}
 
 	public function test_lines_that_cannot_take_an_agreed_amount_say_why(): void {
@@ -399,8 +409,12 @@ class AgreedAmountTest extends TestCase {
 		ob_start();
 		$this->feature()->render_item( $this->line( $trial )->get_id(), $this->line( $trial ), null );
 		$html = ob_get_clean();
-		$this->assertStringContainsString( 'not available, because its licence type starts with a free trial', $html );
-		$this->assertStringNotContainsString( '<input', $html );
+		$this->assertStringContainsString( 'not available for this order, because its licence type starts with a free trial', $html );
+		ob_start();
+		$this->feature()->render_totals( $trial->get_id() );
+		$html = html_entity_decode( ob_get_clean(), ENT_QUOTES, 'UTF-8' );
+		$this->assertStringContainsString( 'Not available: "Licensed product": its licence type starts with a free trial', $html );
+		$this->assertStringNotContainsString( 'name="wplm_agreed_total"', $html );
 		$this->agreed( $trial, '1000' );
 		$this->assertStringContainsString( 'free trial', implode( ' ', $this->errors() ) );
 		$this->clear_errors();
@@ -466,35 +480,52 @@ class AgreedAmountTest extends TestCase {
 		$this->assertEqualsWithDelta( 12000.0, $sub->recurring_total, 0.001 );
 	}
 
-	public function test_with_extras_the_discount_comes_off_the_licence_type_and_renewals_bill_the_agreed_amount(): void {
+	/**
+	 * Offer extras: monthly / yearly modules on a recurring licence type; on a lifetime one, FBR is paid
+	 * monthly on its own add-ons subscription.
+	 */
+	private function offer_extras(): void {
 		add_filter(
 			'wplm_package_extras',
 			static function ( $offers, $ctx ) {
-				$offers[] = array(
-					'id'         => 'module:factory',
-					'label'      => 'Factory',
+				$module = static fn( string $code, string $label, $unit, $recurring = null ): array => array(
+					'id'         => 'module:' . $code,
+					'label'      => $label,
 					'group'      => 'module',
-					'unit_price' => 'month' === $ctx['billing'] ? 1500 : 15000,
+					'unit_price' => $unit,
+					'recurring'  => $recurring,
 					'max_qty'    => 1,
 					'lines'      => array(
 						array(
 							'kind' => 'module',
-							'code' => 'factory',
+							'code' => $code,
 							'qty'  => 1,
 						),
 					),
 				);
+				if ( 'lifetime' === $ctx['billing'] ) {
+					$offers[] = $module( 'factory', 'Factory', 10000 );
+					$offers[] = $module( 'fbr', 'FBR', null, array( 'month' => 2000 ) );
+				} else {
+					$offers[] = $module( 'factory', 'Factory', 1500 );
+					$offers[] = $module( 'pos', 'POS', 1500 );
+				}
 				return $offers;
 			},
 			10,
 			2
 		);
+	}
+
+	/** An order bought at checkout with extras, as a bank transfer leaves it. */
+	private function order_with_extras( string $package, array $extras ): \WC_Order {
+		$this->offer_extras();
 		wc_load_cart();
 		WC()->cart->empty_cart();
 		$customer = $this->create_customer();
 		wp_set_current_user( $customer );
-		$_POST['wplm_package_id'] = (string) $this->package( 'Monthly' )->id;
-		$_POST['wplm_extras']     = array( 'module:factory' => '1' );
+		$_POST['wplm_package_id'] = (string) $this->package( $package )->id;
+		$_POST['wplm_extras']     = array_fill_keys( $extras, '1' );
 		$this->assertTrue( apply_filters( 'woocommerce_add_to_cart_validation', true, $this->product->get_id(), 1 ) );
 		WC()->cart->add_to_cart( $this->product->get_id(), 1 );
 		$_POST = array();
@@ -509,25 +540,134 @@ class AgreedAmountTest extends TestCase {
 		$order->save();
 		WC()->cart->empty_cart();
 		wp_set_current_user( $this->admin );
-		$this->assertEqualsWithDelta( 51500.0, (float) $order->get_total(), 0.001, 'List: 50,000 + Factory 1,500 a month.' );
+		return wc_get_order( $order->get_id() );
+	}
 
-		$this->agreed( $order, '1000' );
-		$this->assertStringContainsString( 'below its add-ons', implode( ' ', $this->errors() ) );
+	public function test_with_extras_the_agreed_amount_is_spread_by_list_price_and_each_part_renews_at_its_share(): void {
+		$order = $this->order_with_extras( 'Monthly', array( 'module:factory', 'module:pos' ) );
+		$this->assertEqualsWithDelta( 53000.0, (float) $order->get_total(), 0.001, 'List: 50,000 + Factory 1,500 + POS 1,500 a month.' );
+
+		$this->agreed( $order, '53001' );
+		$this->assertStringContainsString( 'more than the list price of the order\'s licences and add-ons', implode( ' ', $this->errors() ) );
 		$this->clear_errors();
 
-		$order = $this->agreed( $order, '21500', array(), 'completed' );
+		// 21,000 / 53,000: licence 19,811.32 → 19,811, each module 594.34 → 594; the 1 left over goes on
+		// the licence type, so the parts add up to exactly 21,000.
+		$order = $this->agreed( $order, '21000', array(), 'completed' );
 		$this->assertSame( array(), $this->errors() );
+		$this->assertSame( 'completed', $order->get_status() );
 		$item = $this->line( $order );
-		$this->assertSame( '20000', (string) $item->get_meta( AgreedAmount::PRICE_META ), 'The licence type: agreed amount less the add-ons.' );
-		$this->assertEqualsWithDelta( 21500.0, (float) $order->get_total(), 0.001 );
+		$this->assertSame( '19812', (string) $item->get_meta( AgreedAmount::PRICE_META ), 'The licence type takes the rounding remainder.' );
+		$this->assertEquals( array( 594.0, 594.0 ), json_decode( (string) $item->get_meta( AgreedAmount::EXTRAS_META ), true ) );
+		$this->assertEqualsWithDelta( 53000.0, (float) $item->get_subtotal(), 0.001 );
+		$this->assertEqualsWithDelta( 21000.0, (float) $order->get_total(), 0.001 );
+		$this->assertEqualsWithDelta( 21000.0, $this->emailed_totals[ $order->get_id() ] ?? -1.0, 0.001, 'The Completed email carried the agreed total.' );
+		$this->assertMatchesRegularExpression( '/Total:\s*' . preg_quote( $this->money( 21000 ), '/' ) . '/u', $this->completed_email() );
+
 		$sub_id = (int) $item->get_meta( '_wplm_subscription_id' );
 		$sub    = $this->make( \WPLM\Services\Subscriptions\SubscriptionService::class )->get( $sub_id );
-		$this->assertEqualsWithDelta( 21500.0, $sub->recurring_total, 0.001, 'Licence type 20,000 + Factory 1,500.' );
+		$this->assertEqualsWithDelta( 21000.0, $sub->recurring_total, 0.001, 'Licence 19,812 + Factory 594 + POS 594.' );
 		$totals = array_map( static fn( $i ) => round( $i->line_total, 2 ), $this->subscription_items( $sub_id ) );
 		sort( $totals );
-		$this->assertSame( array( 1500.0, 20000.0 ), $totals );
-		$renewal = $this->make( SelfServiceRenewal::class )->create_renewal_order_object( $sub_id );
-		$this->assertEqualsWithDelta( 21500.0, (float) $renewal->get_total(), 0.001 );
+		$this->assertSame( array( 594.0, 594.0, 19812.0 ), $totals, 'Each part bills its share.' );
+		$this->assertEqualsWithDelta( 21000.0, (float) $this->make( SelfServiceRenewal::class )->create_renewal_order_object( $sub_id )->get_total(), 0.001, 'And renews at it.' );
+		$processor = $this->make( RenewalProcessor::class );
+		$this->assertEqualsWithDelta( 21000.0, $processor->renewal_amount( $sub, $processor->items_paid_ahead( $sub ) ), 0.001 );
+
+		$notes = $this->notes( $order );
+		$this->assertStringContainsString( 'Agreed amount ' . $this->money( 21000 ) . ' for the whole order (list ' . $this->money( 53000 ) . ').', $notes );
+		$this->assertStringContainsString( 'licence type ' . $this->money( 19812 ) . ', Factory ' . $this->money( 594 ) . ', POS ' . $this->money( 594 ), $notes );
+		$this->assertStringContainsString( 'Renews at ' . $this->money( 21000 ) . ', every month.', $notes );
+	}
+
+	public function test_the_agreed_amount_may_be_below_the_extras_total(): void {
+		// The old rule (add-ons keep their price) is gone: any amount from 0 to the list total.
+		$order = $this->order_with_extras( 'Monthly', array( 'module:factory' ) );
+		$order = $this->agreed( $order, '1000', array(), 'completed' );
+		$this->assertSame( array(), $this->errors() );
+		$item = $this->line( $order );
+		// 1,000 / 51,500: licence 970.87 → 971, Factory 29.13 → 29.
+		$this->assertSame( '971', (string) $item->get_meta( AgreedAmount::PRICE_META ) );
+		$this->assertEquals( array( 29.0 ), json_decode( (string) $item->get_meta( AgreedAmount::EXTRAS_META ), true ) );
+		$sub = $this->make( \WPLM\Services\Subscriptions\SubscriptionService::class )->get( (int) $item->get_meta( '_wplm_subscription_id' ) );
+		$this->assertEqualsWithDelta( 1000.0, $sub->recurring_total, 0.001 );
+	}
+
+	public function test_a_lifetime_licence_with_a_monthly_extra_renews_the_add_ons_subscription_at_its_share(): void {
+		$order = $this->order_with_extras( 'Lifetime', array( 'module:factory', 'module:fbr' ) );
+		$this->assertEqualsWithDelta( 62000.0, (float) $order->get_total(), 0.001, 'List: 50,000 + Factory 10,000 once + FBR 2,000 a month.' );
+
+		// 31,000 is half: licence 25,000, Factory 5,000, FBR 1,000 a month.
+		$order = $this->agreed( $order, '31000', array(), 'completed' );
+		$this->assertSame( array(), $this->errors() );
+		$item = $this->line( $order );
+		$this->assertSame( '25000', (string) $item->get_meta( AgreedAmount::PRICE_META ) );
+		$this->assertEquals( array( 5000.0, 1000.0 ), json_decode( (string) $item->get_meta( AgreedAmount::EXTRAS_META ), true ) );
+		$this->assertEqualsWithDelta( 31000.0, (float) $order->get_total(), 0.001 );
+		$this->assertEqualsWithDelta( 31000.0, $this->emailed_totals[ $order->get_id() ] ?? -1.0, 0.001 );
+		$this->assertSame( 0, (int) $item->get_meta( '_wplm_subscription_id' ), 'The licence itself is paid once.' );
+
+		$addons_id = (int) $item->get_meta( '_wplm_addons_subscription_id' );
+		$this->assertGreaterThan( 0, $addons_id, 'FBR is billed on its own add-ons subscription.' );
+		$addons = $this->make( \WPLM\Services\Subscriptions\SubscriptionService::class )->get( $addons_id );
+		$this->assertEqualsWithDelta( 1000.0, $addons->recurring_total, 0.001, 'At its share, not its 2,000 list price.' );
+		$this->assertSame( array( 1000.0 ), array_map( static fn( $i ) => round( $i->line_total, 2 ), $this->subscription_items( $addons_id ) ) );
+		$this->assertEqualsWithDelta( 1000.0, (float) $this->make( SelfServiceRenewal::class )->create_renewal_order_object( $addons_id )->get_total(), 0.001, 'Its renewal invoice.' );
+		$this->assertStringContainsString( 'Its monthly / yearly add-ons renew at ' . $this->money( 1000 ) . ', every month.', $this->notes( $order ) );
+
+		// Agreed so low that FBR's share rounds to 0: refused, it would renew for nothing.
+		$this->clear_errors();
+		$other = $this->order_with_extras( 'Lifetime', array( 'module:fbr' ) );
+		$this->agreed( $other, '10', array(), 'completed' );
+		$this->assertStringContainsString( 'would leave FBR free', implode( ' ', $this->errors() ) );
+		$this->assertNotSame( 'completed', wc_get_order( $other->get_id() )->get_status() );
+	}
+
+	public function test_the_split_puts_the_rounding_remainder_on_the_licence_type(): void {
+		$lines = array(
+			7 => array(
+				'terms' => array(
+					'cap'     => 3.0,
+					'licence' => 1.0,
+					'items'   => array( array( 'amount' => 1.0 ), array( 'amount' => 1.0 ) ),
+				),
+			),
+		);
+		$this->assertSame( array( 7 => array( 'licence' => 34.0, 'extras' => array( 33.0, 33.0 ) ) ), AgreedAmount::split( 100, $lines ), '33.33 each: +1 on the licence type.' );
+		$this->assertSame( array( 7 => array( 'licence' => 66.0, 'extras' => array( 67.0, 67.0 ) ) ), AgreedAmount::split( 200, $lines ), '66.67 each: −1 on the licence type.' );
+
+		// Even when an add-on's share is larger: 10 over 1 : 3 : 3 is 1.43 / 4.29 / 4.29.
+		$small = array(
+			2 => array(
+				'terms' => array(
+					'cap'     => 7.0,
+					'licence' => 1.0,
+					'items'   => array( array( 'amount' => 3.0 ), array( 'amount' => 3.0 ) ),
+				),
+			),
+		);
+		$this->assertSame( array( 2 => array( 'licence' => 2.0, 'extras' => array( 4.0, 4.0 ) ) ), AgreedAmount::split( 10, $small ) );
+
+		// A free licence type cannot go below 0: the remainder goes on the largest share.
+		$free = array(
+			3 => array(
+				'terms' => array(
+					'cap'     => 2.0,
+					'licence' => 0.0,
+					'items'   => array( array( 'amount' => 1.0 ), array( 'amount' => 1.0 ) ),
+				),
+			),
+		);
+		$this->assertSame( array( 3 => array( 'licence' => 0.0, 'extras' => array( 2.0, 2.0 ) ) ), AgreedAmount::split( 4, $free ) );
+		$split = AgreedAmount::split( 5, $free ); // 2.5 → 3 each, 1 too many.
+		$this->assertSame( 0.0, $split[3]['licence'] );
+		$this->assertSame( 5.0, array_sum( $split[3]['extras'] ) );
+
+		// Two decimals: the remainder is a paisa.
+		update_option( 'woocommerce_price_num_decimals', '2' );
+		$split = AgreedAmount::split( 100, $lines );
+		$this->assertSame( 33.34, $split[7]['licence'] );
+		$this->assertSame( array( 33.33, 33.33 ), $split[7]['extras'] );
 	}
 
 	public function test_with_prices_entered_including_tax_the_customer_pays_exactly_the_agreed_amount(): void {

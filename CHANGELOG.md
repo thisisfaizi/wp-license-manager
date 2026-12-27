@@ -9,34 +9,47 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
 ## [1.4.0] - 2026-12-27
 
 ### Added
-- **Agreed amount: sell a plan line below list price** (owner decision 2026-12-27). On the WooCommerce
-  order screen each line that sells a new licence has an *Agreed amount (what the customer pays). Leave
-  blank for list price.* field. Saved with the order, the line keeps its list price as its subtotal and
-  takes the agreed amount as its total, so the order, the admin screen and every email show
-  "Discount −30,000" and the lower total. An order note records "Agreed amount Rs 20,000 for … (list
-  Rs 50,000)" and what renewals bill.
+- **Agreed amount for the whole order: sell an order's licences below list price** (owner decisions
+  2026-12-27). On the WooCommerce order screen, in the order totals, one field: *Agreed amount (whole
+  order, what the customer pays). Leave blank for list price.* It is the price of the order's licences
+  and their extras together (a Rs 40,000 licence type with Rs 10,000 of extras, list Rs 50,000, sold for
+  Rs 20,000). Each line keeps its list price as its subtotal and takes its share as its total, so the
+  order, the admin screen and every email show the discount and the lower total. An order note records
+  "Agreed amount Rs 20,000 for the whole order (list Rs 50,000)", each line's share (licence type and
+  each add-on) and what it renews at.
+  - **The split.** The agreed amount is spread over every part of every licence line (each licence type
+    at its list price per billing period, each extra at its list price) in proportion to list price.
+    Each share is rounded to the shop's decimals, and what rounding leaves over goes on the first
+    licence type, so the shares add up to exactly the agreed amount. Licence type 40,000 + extras 10,000
+    agreed at 20,000: the licence type is sold at 16,000 and the extras at 4,000.
+  - **Why one order-level field.** Once extras share the discount, a per-line amount would mean typing a
+    figure that is then split again inside the line, and an order with two licence lines would need the
+    admin to do the split by hand. The deal is one figure for the order, so the field is one figure for
+    the order. Each line shows its share (read-only) under it.
   - **When it applies:** on save, at `woocommerce_process_shop_order_meta` priority 35. WooCommerce saves
     the items at 10 and the status at 40, so the order it then reads, completes and hands to the
     Completed email already carries the new totals. Setting the amount and *Completed* in one save works,
     and so does completing the order later from the orders list.
-  - **Renewals repeat it.** Fulfilment issues the licence at the agreed amount: a monthly or yearly
-    subscription's `recurring_total` and its item's `line_total` are the agreed amount, so every renewal
-    invoice, card charge and dunning retry bills it (they all read the subscription, never the package).
-    A lifetime licence is paid once.
-  - **Rules.** 0 up to the list price per billing period; a monthly or yearly licence may not be agreed at
-    0 (each renewal invoice would be for nothing). A **sign-up fee is waived**: the agreed amount is what
-    the customer pays now and at every renewal, the subtotal stays the list first payment (fee included),
-    and the cap is the price per period, so a renewal never costs more than list. **Extras keep their
-    price**; the discount comes off the licence type, and the agreed amount may not be below the extras.
-    On a lifetime licence, monthly / yearly extras renew at their own price on their add-ons
-    subscription. Works the same for packages built at purchase (dynamic plans).
-  - **Refused, with the reason under the line:** an add-on for a licence the customer already has, a
-    free-trial licence type, a quantity other than 1, an order with a coupon.
-  - **Locked once issued.** After the line's licence or subscription exists the amount is shown, not
-    edited, and a posted value is ignored. A live subscription's price is changed on its own screen
-    (License Manager → Subscriptions → Recurring Amount), as before.
+  - **Renewals bill the shares.** Fulfilment issues each licence at its licence type's share and each
+    extra at its own share. A monthly or yearly licence's subscription bills its licence share plus its
+    renewing extras' shares, in `recurring_total` and in each item's `line_total`. On a lifetime licence,
+    monthly / yearly extras renew at their shares on their add-ons subscription. Every renewal invoice,
+    card charge and dunning retry reads the subscription, never the package. A lifetime licence and
+    one-time extras are paid once.
+  - **Rules.** 0 up to the order's list total per billing period. Nothing that renews may be left at 0
+    (a monthly / yearly licence, or a monthly / yearly extra whose share rounds to 0): each renewal
+    invoice would be for nothing. A **sign-up fee is waived**: the subtotal stays the list first payment
+    (fee included), and the licence type weighs its price per period, so a renewal never costs more than
+    list. Works the same for packages built at purchase (dynamic plans).
+  - **Refused, with the reason:** an add-on for a licence the customer already has, a free-trial licence
+    type, a quantity other than 1, an order with a coupon. One refused line refuses the order's agreed
+    amount.
+  - **Locked once issued.** After any of the order's licences or subscriptions exists, the amount is
+    shown, not edited, and a posted value is ignored. A live subscription's price is changed on its own
+    screen (License Manager → Subscriptions → Recurring Amount), as before.
   - An invalid amount saves nothing, shows why, and keeps the order from being marked Completed on that
-    save, so a licence is never issued at a price nobody agreed.
+    save, so a licence is never issued at a price nobody agreed. If a line's stored shares are unreadable
+    at fulfilment, its licence is not issued (the order note says why) rather than issued at list.
 - **Amount received** (per order, optional) for part payments. Set, the order note, the admin order totals,
   the customer's emails and My account show *Agreed · Received · Balance due* (agreed is the order total).
   Blank means paid in full and shows nothing. It stays editable after the licence is issued, to record a
@@ -57,21 +70,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
   key masked, with Show / Copy for administrators.
 
 ### Tests
-- `AgreedAmountTest` (14), driven through WooCommerce's own order-screen save (items save, this feature,
+- `AgreedAmountTest` (17), driven through WooCommerce's own order-screen save (items save, this feature,
   order-data save): the discount and totals, the Completed email's order object and mail text, the
   subscription and renewal invoice at the agreed amount, the sign-up fee rule, blank and cleared,
-  validation blocking completion, the lock after fulfilment, refused lines, dynamic and extras lines, an
-  unreadable price never issuing at list, and amount received (three lines in the note, the screen and
-  the email; validation; later payments; renewals unaffected), and a shop whose prices include 16% tax
-  (the customer pays exactly the agreed amount, at 0 decimals).
+  validation blocking completion, the lock after fulfilment, refused lines, dynamic lines, an unreadable
+  price never issuing at list; extras: the proportional split with the rounding remainder on the licence
+  type, the licence subscription's items and renewal at the shares, a lifetime licence's add-ons
+  subscription renewing at the extra's share, an amount below the extras total, an extra that would
+  renew free refused, and the split itself (remainder up or down, a free licence type, two decimals);
+  amount received (three lines in the note, the screen and the email; validation; later payments;
+  renewals unaffected); and a shop whose prices include 16% tax (the customer pays exactly the agreed
+  amount, at 0 decimals).
 - `LicenceKeyRevealTest` (4): administrators get Show / Copy and the new columns; a shop manager or editor
   gets no full key anywhere in the HTML and no order box; the box lists exactly the order's licences by
   `order_id`.
-- Mutation-checked (17 mutants, all caught): the save hook at 45 instead of 35, each fulfilment path without the agreed price, an
-  unreadable price falling back to list, no server-side lock, no status hold, no cap, the sign-up fee
-  kept, no received cap, a free monthly licence, an amount below the extras, tax not taken out of an
-  amount entered with tax, the reveal or the box (render, registration) without the capability, the box
-  queried by the wrong column.
+- Mutation-checked (22 mutants, all caught): the save hook at 45 instead of 35, each fulfilment path
+  without the agreed price, the extras fulfilled at list instead of their shares, the extras' shares
+  unread, an unreadable price falling back to list, no server-side lock, no status hold, no cap, the
+  sign-up fee kept, no received cap, a renewing part (licence or extra) left free, no rounding
+  remainder, the remainder always on the largest share, the split weighted by the first payment
+  instead of the price per period, tax not taken out of an amount entered with tax, the reveal or the
+  box (render, registration) without the capability, the box queried by the wrong column.
 
 ---
 
