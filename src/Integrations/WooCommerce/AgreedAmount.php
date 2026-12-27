@@ -892,7 +892,7 @@ class AgreedAmount {
 		$hints = array(
 			/* translators: %s: list total of the order's licences and add-ons */
 			sprintf( __( 'List %s, licences and add-ons.', 'wp-license-manager' ), self::money( $list, $cur ) ),
-			__( 'The order total and what its subscriptions bill from the next renewal change; no licence is issued again and no Completed email is sent.', 'wp-license-manager' ),
+			__( 'The order total (a free trial\'s line keeps what it charged) and what its subscriptions bill from the next renewal change; no licence is issued again and no Completed email is sent.', 'wp-license-manager' ),
 		);
 		if ( $fee ) {
 			/* translators: %s: most it can be agreed at */
@@ -1243,7 +1243,9 @@ class AgreedAmount {
 		$order->update_meta_data( self::ORDER_META, wc_format_decimal( $amount, $decimals ) );
 		$order->update_meta_data( self::ORDER_LIST_META, wc_format_decimal( $list, $decimals ) );
 		self::store_split( $order, $split );
-		$order->calculate_totals( wc_tax_enabled() );
+		if ( array() !== $lines ) {
+			$order->calculate_totals( wc_tax_enabled() ); // Only free trials: the order's totals are left as they were.
+		}
 
 		$notes = array_merge( $notes, $this->apply_subscription_changes( $subs ), $missing, $plan['notes'] );
 		if ( array() !== $order->get_coupon_codes() ) {

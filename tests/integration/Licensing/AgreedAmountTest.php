@@ -1303,6 +1303,19 @@ class AgreedAmountTest extends TestCase {
 		return $order;
 	}
 
+	/** The plugin's own AgreedAmount, as registered on the order screen's save. */
+	private function agreed_amount(): AgreedAmount {
+		global $wp_filter;
+		foreach ( $wp_filter['woocommerce_process_shop_order_meta']->callbacks as $callbacks ) {
+			foreach ( $callbacks as $callback ) {
+				if ( is_array( $callback['function'] ) && $callback['function'][0] instanceof AgreedAmount ) {
+					return $callback['function'][0];
+				}
+			}
+		}
+		$this->fail( 'AgreedAmount is not registered.' );
+	}
+
 	/** The change went through: the screen says so, and says nothing else. */
 	private function assert_changed( float $amount ): void {
 		$this->assertSame( array( 'Agreed amount changed to ' . $this->money( $amount ) . '.' ), $this->errors() );
@@ -1683,9 +1696,17 @@ class AgreedAmountTest extends TestCase {
 		// change.
 		$trial = $this->issued_at_list( $this->order_for( 'Monthly with trial' ) );
 		$this->assertEqualsWithDelta( 0.0, (float) $this->line( $trial )->get_total(), 0.001, 'The trial line charged nothing.' );
-		$trial = $this->change( $trial, '4000' );
+		// Called directly (the order screen's own item save recalculates first): the change itself leaves
+		// the order's totals as they were, here the 10 the fixture stored.
+		$before = (float) $trial->get_total();
+		$this->assertNotEqualsWithDelta( 0.0, $before, 0.001, 'The fixture stores a total its lines do not add up to.' );
+		$errors = $this->agreed_amount()->save( $trial, null, null, array( 'amount' => '5000', 'confirm' => true, 'email' => false ) );
+		$this->assertSame( array(), $errors );
+		$this->assertEqualsWithDelta( $before, (float) wc_get_order( $trial->get_id() )->get_total(), 0.001, 'The change does not recalculate an order whose only line is a free trial.' );
+		$this->assertEqualsWithDelta( 5000.0, $this->sub_total( $trial ), 0.001 );
+		$trial = $this->change( wc_get_order( $trial->get_id() ), '4000' );
 		$this->assert_changed( 4000 );
-		$this->assertEqualsWithDelta( 0.0, (float) $trial->get_total(), 0.001, 'The order total is what the line charged (nothing), not the share.' );
+		$this->assertEqualsWithDelta( 0.0, (float) $trial->get_total(), 0.001, 'Through the screen: what the line charged (nothing), not the share.' );
 		$this->assertEqualsWithDelta( 0.0, (float) $this->line( $trial )->get_total(), 0.001 );
 		$this->assertEqualsWithDelta( 4000.0, $this->sub_total( $trial ), 0.001, 'Its renewals bill the new share.' );
 		$this->assertStringContainsString( 'started with a free trial, so the order keeps what it charged at checkout (' . $this->money( 0 ) . ': nothing for the licence); its renewals bill ' . $this->money( 4000 ) . ', every month.', $this->notes( $trial ) );
@@ -1695,7 +1716,7 @@ class AgreedAmountTest extends TestCase {
 		$this->assert_changed( 3000 );
 		$this->assertStringContainsString( 'changed from ' . $this->money( 4000 ) . ' to ' . $this->money( 3000 ), $this->notes( $trial ) );
 		$this->assertEqualsWithDelta( 3000.0, $this->sub_total( $trial ), 0.001 );
-		$this->assertEqualsWithDelta( 0.0, (float) $trial->get_total(), 0.001 );
+		$this->assertEqualsWithDelta( 0.0, (float) wc_get_order( $trial->get_id() )->get_total(), 0.001 );
 	}
 
 	public function test_a_subscription_that_no_longer_bills_what_the_order_sold_is_left_to_its_own_screen(): void {
