@@ -4,7 +4,7 @@ Tags: licensing, license key, woocommerce, software licensing, subscriptions
 Requires at least: 5.8
 Tested up to: 6.5
 Requires PHP: 8.0
-Stable tag: 1.3.2
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -103,6 +103,12 @@ The signing private key, encryption key, and HMAC secrets are stored as non-auto
 
 == Changelog ==
 
+= 1.4.0 =
+* New: Agreed amount for an order's licences and add-ons on the WooCommerce order screen. Sell an order's licences and add-ons below list price: the amount is spread over them by list price, the order and its emails show the discount, and each monthly or yearly part renews at its share. A sign-up fee is waived.
+* New: Amount received on the order screen, for part payments. The order note, the order totals and the customer's emails show Agreed, Received and Balance due. Editable after the licence is issued.
+* New: administrators can Show and Copy licence keys in full on the licences list (masked by default) and in the order screen's Licence keys box. The list has Customer and Order columns.
+* Change: the order screen's Licence keys box is for administrators only and no longer shows part of each key to anyone who can edit orders.
+
 = 1.3.2 =
 * Fix: deleting the plugin no longer deletes your data. Before, Delete on the Plugins screen dropped every licence, device, subscription and setting, with no setting to stop it. Now it keeps everything unless you tick Settings > Uninstall > Delete all data (off by default).
 * Fix: when that box is ticked, every WPLM table is dropped. Before, plans, packages and entitlements were left behind, and two scheduled events were never cleared.
@@ -156,6 +162,9 @@ The signing private key, encryption key, and HMAC secrets are stored as non-auto
 * Initial release: cryptographic licensing, device management, monitoring, revocation, native subscriptions, WooCommerce integration, and the full REST API.
 
 == Upgrade Notice ==
+
+= 1.4.0 =
+Adds Agreed amount and Amount received to the order screen, and Show / Copy for licence keys. No database change.
 
 = 1.3.2 =
 Deleting the plugin now keeps your data. If another copy of WP License Manager is installed in a different folder, do not use Delete on it: older copies delete everything when deleted. Deactivate it and remove its folder with your file manager, FTP or SSH.

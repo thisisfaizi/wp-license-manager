@@ -545,7 +545,7 @@ final class Plugin {
 		) )->register();
 
 		// Plan/package storefront + checkout (native WC products with an assigned plan).
-		( new Integrations\WooCommerce\PlanCheckout(
+		$plan_checkout = new Integrations\WooCommerce\PlanCheckout(
 			$this->container->make( Services\PlanService::class ),
 			$this->container->make( Services\GeneratorService::class ),
 			$this->container->make( Services\LicenseService::class ),
@@ -553,7 +553,11 @@ final class Plugin {
 			$this->container->make( Services\EntitlementService::class ),
 			$this->container->make( Licensing\ProfileRegistry::class ),
 			$this->container->make( Services\AddonService::class )
-		) )->register();
+		);
+		$plan_checkout->register();
+
+		// "Agreed amount" per plan line and "Amount received" on the order screen.
+		( new Integrations\WooCommerce\AgreedAmount( $plan_checkout ) )->register();
 
 		// "Mark add-ons settled" on the order screen: closes add-on lines fulfilment refused for good.
 		( new Integrations\WooCommerce\AddonSettlement(

@@ -9,6 +9,7 @@ namespace WPLM\Admin\Screens;
 
 defined( 'ABSPATH' ) || exit;
 
+use WPLM\Admin\KeyReveal;
 use WPLM\Repositories\LicenseRepository;
 use WPLM\Repositories\GeneratorRepository;
 
@@ -72,6 +73,8 @@ class LicenseListTable extends \WP_List_Table {
 			'cb'               => '<input type="checkbox">',
 			'license_key'      => __( 'License Key', 'wp-license-manager' ),
 			'status'           => __( 'Status', 'wp-license-manager' ),
+			'customer'         => __( 'Customer', 'wp-license-manager' ),
+			'order_id'         => __( 'Order', 'wp-license-manager' ),
 			'product_id'       => __( 'Product', 'wp-license-manager' ),
 			'activation_count' => __( 'Activations', 'wp-license-manager' ),
 			'expires_at'       => __( 'Expires', 'wp-license-manager' ),
@@ -142,6 +145,29 @@ class LicenseListTable extends \WP_List_Table {
 					esc_html( $label )
 				);
 
+			case 'customer':
+				$user = ! empty( $item->user_id ) ? get_userdata( (int) $item->user_id ) : false;
+				if ( ! $user instanceof \WP_User ) {
+					return ! empty( $item->user_id ) ? esc_html( '#' . (int) $item->user_id ) : '&mdash;';
+				}
+				return sprintf(
+					'<a href="%s">%s</a><br><span class="description">%s</span>',
+					esc_url( (string) get_edit_user_link( $user->ID ) ),
+					esc_html( '' !== $user->display_name ? $user->display_name : $user->user_login ),
+					esc_html( $user->user_email )
+				);
+
+			case 'order_id':
+				if ( empty( $item->order_id ) ) {
+					return '&mdash;';
+				}
+				// Linked by id: loading every row's order here would be one query (or more) per row.
+				$oid = (int) $item->order_id;
+				$url = method_exists( \Automattic\WooCommerce\Utilities\OrderUtil::class, 'get_order_admin_edit_url' )
+					? \Automattic\WooCommerce\Utilities\OrderUtil::get_order_admin_edit_url( $oid )
+					: admin_url( 'post.php?post=' . $oid . '&action=edit' );
+				return sprintf( '<a href="%s">%s</a>', esc_url( $url ), esc_html( '#' . $oid ) );
+
 			case 'product_id':
 				if ( empty( $item->product_id ) ) {
 					return '&mdash;';
@@ -177,31 +203,17 @@ class LicenseListTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Render the license key cell with a truncated key and row actions.
-	 *
-	 * The full key is never displayed in the list; only first-4 and last-4 chars
-	 * are shown to prevent keys appearing in browser history / logs.
+	 * Render the license key cell: the key masked (first 4 and last 4 characters), with Show / Copy
+	 * for a user with WPLM's manage capability ({@see KeyReveal}), and the row actions. The key is
+	 * never put in a URL.
 	 *
 	 * @param object $item License model object.
 	 * @return string HTML output.
 	 */
 	public function column_license_key( $item ): string {
-		$key = (string) $item->license_key;
-
-		if ( strlen( $key ) > 8 ) {
-			$display = esc_html( substr( $key, 0, 4 ) ) . '&bull;&bull;&bull;&bull;' . esc_html( substr( $key, -4 ) );
-		} else {
-			$display = str_repeat( '&bull;', max( 8, strlen( $key ) ) );
-		}
-
 		$id       = (int) $item->id;
 		$edit_url = admin_url( 'admin.php?page=wplm-licenses&action=edit&id=' . $id );
-
-		$title = sprintf(
-			'<a href="%s" class="row-title">%s</a>',
-			esc_url( $edit_url ),
-			$display
-		);
+		$title    = KeyReveal::html( (string) $item->license_key, $edit_url );
 
 		$revoke_url = wp_nonce_url(
 			admin_url( 'admin.php?page=wplm-licenses&action=revoke&id=' . $id ),
@@ -407,6 +419,12 @@ class LicenseListTable extends \WP_List_Table {
 		$result = $this->repo->get_list( $args );
 
 		$this->items = $result['items'];
+
+		// The Customer column reads every row's user: load them in one query.
+		$user_ids = array_filter( array_map( static fn( $l ) => (int) $l->user_id, $this->items ) );
+		if ( array() !== $user_ids ) {
+			cache_users( array_values( array_unique( $user_ids ) ) );
+		}
 
 		$this->_column_headers = array(
 			$this->get_columns(),
