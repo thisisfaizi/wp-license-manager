@@ -51,24 +51,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
   those named in the order's meta), with Show / Copy, status and Edit / Revoke / Resend. Administrators
   only, on the posts and the HPOS order screen.
 
-### Changed
-- The order screen's key box no longer prints the first 16 characters of each key, and is no longer shown
-  to users without `manage_options` (a shop manager can still edit orders).
+### Security
+- **The order screen's key box showed the first 16 characters of each decrypted key to anyone who could
+  open the order**, shop managers included. It is now registered for `manage_options` only and shows the
+  key masked, with Show / Copy for administrators.
 
 ### Tests
-- `AgreedAmountTest` (13), driven through WooCommerce's own order-screen save (items save, this feature,
+- `AgreedAmountTest` (14), driven through WooCommerce's own order-screen save (items save, this feature,
   order-data save): the discount and totals, the Completed email's order object and mail text, the
   subscription and renewal invoice at the agreed amount, the sign-up fee rule, blank and cleared,
   validation blocking completion, the lock after fulfilment, refused lines, dynamic and extras lines, an
   unreadable price never issuing at list, and amount received (three lines in the note, the screen and
-  the email; validation; later payments; renewals unaffected).
+  the email; validation; later payments; renewals unaffected), and a shop whose prices include 16% tax
+  (the customer pays exactly the agreed amount, at 0 decimals).
 - `LicenceKeyRevealTest` (4): administrators get Show / Copy and the new columns; a shop manager or editor
   gets no full key anywhere in the HTML and no order box; the box lists exactly the order's licences by
   `order_id`.
-- Mutation-checked: the save hook at 45 instead of 35, each fulfilment path without the agreed price, an
+- Mutation-checked (17 mutants, all caught): the save hook at 45 instead of 35, each fulfilment path without the agreed price, an
   unreadable price falling back to list, no server-side lock, no status hold, no cap, the sign-up fee
-  kept, no received cap, a free monthly licence, an amount below the extras, the reveal or the box without
-  the capability, the box queried by the wrong column.
+  kept, no received cap, a free monthly licence, an amount below the extras, tax not taken out of an
+  amount entered with tax, the reveal or the box (render, registration) without the capability, the box
+  queried by the wrong column.
 
 ---
 
