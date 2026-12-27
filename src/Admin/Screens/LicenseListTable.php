@@ -161,10 +161,12 @@ class LicenseListTable extends \WP_List_Table {
 				if ( empty( $item->order_id ) ) {
 					return '&mdash;';
 				}
-				$oid   = (int) $item->order_id;
-				$order = function_exists( 'wc_get_order' ) ? wc_get_order( $oid ) : null;
-				$url   = $order instanceof \WC_Order ? $order->get_edit_order_url() : admin_url( 'post.php?post=' . $oid . '&action=edit' );
-				return sprintf( '<a href="%s">%s</a>', esc_url( $url ), esc_html( '#' . ( $order instanceof \WC_Order ? $order->get_order_number() : $oid ) ) );
+				// Linked by id: loading every row's order here would be one query (or more) per row.
+				$oid = (int) $item->order_id;
+				$url = class_exists( \Automattic\WooCommerce\Utilities\OrderUtil::class )
+					? \Automattic\WooCommerce\Utilities\OrderUtil::get_order_admin_edit_url( $oid )
+					: admin_url( 'post.php?post=' . $oid . '&action=edit' );
+				return sprintf( '<a href="%s">%s</a>', esc_url( $url ), esc_html( '#' . $oid ) );
 
 			case 'product_id':
 				if ( empty( $item->product_id ) ) {

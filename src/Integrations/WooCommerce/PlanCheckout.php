@@ -1749,7 +1749,7 @@ class PlanCheckout {
 				}
 				try {
 					$pkg     = $this->package_from_snapshot( $snapshot, (int) $item->get_meta( '_wplm_plan_id' ) );
-					$pkg     = $this->sold_at_agreed_amount( $item, $pkg ); // The shop's agreed amount, if it set one.
+					$pkg     = $this->sold_at_agreed_amount( $order, $item, $pkg ); // The shop's agreed amount, if it set one.
 					$license = $this->fulfill_item( $order, $item, $pkg, $this->stored_dynamic_spec( $item ) );
 					if ( $license ) {
 						$issued[] = $license;
@@ -1849,7 +1849,7 @@ class PlanCheckout {
 			try {
 				// Sold at the agreed amount when the shop set one (AgreedAmount): the subscription's
 				// recurring total and its item bill that, so every renewal does too.
-				$license = $this->fulfill_item( $order, $item, $this->sold_at_agreed_amount( $item, $pkg ) );
+				$license = $this->fulfill_item( $order, $item, $this->sold_at_agreed_amount( $order, $item, $pkg ) );
 				if ( $license ) {
 					$issued[] = $license;
 					$item->update_meta_data( '_wplm_license_ids', wp_json_encode( array( $license->id ) ) );
@@ -1909,7 +1909,7 @@ class PlanCheckout {
 		try {
 			// Sold at an agreed amount: each extra at its share of it (AgreedAmount), so the licence's
 			// subscription and an add-ons subscription bill — and renew at — the discounted prices.
-			$json = $this->extras_at_agreed_amount( $item, $json );
+			$json = $this->extras_at_agreed_amount( $order, $item, $json );
 		} catch ( \RuntimeException $e ) {
 			++$failed;
 			$order->add_order_note(
@@ -1937,7 +1937,7 @@ class PlanCheckout {
 					$sold->signup_fee = (float) $snapshot['base_signup_fee'];
 				}
 				// Sold at an agreed amount: the licence type at its share (the extras' shares are in $json).
-				$sold     = $this->sold_at_agreed_amount( $item, $sold );
+				$sold     = $this->sold_at_agreed_amount( $order, $item, $sold );
 				$license  = $this->fulfill_item( $order, $item, $sold );
 				$issued[] = $license;
 				$item->update_meta_data( '_wplm_license_ids', wp_json_encode( array( $license->id ) ) );
@@ -2402,50 +2402,52 @@ class PlanCheckout {
 
 	/**
 	 * The licence type a line is issued as when the shop agreed an amount below list on the order
-	 * screen ({@see AgreedAmount}): a copy of the package whose price is the agreed licence-type price
-	 * (`_wplm_agreed_price`) and whose sign-up fee is waived. The package itself when no amount was
-	 * agreed. Its price becomes the subscription's recurring total and its item's line total, so every
-	 * renewal bills it.
+	 * screen ({@see AgreedAmount}): a copy of the package whose price is the licence type's share of the
+	 * agreed amount and whose sign-up fee is waived. The package itself when no amount was agreed. Its
+	 * price becomes the subscription's recurring total and its item's line total, so every renewal bills
+	 * it. The share is worked out again from the order ({@see AgreedAmount::verified_shares()}); nothing
+	 * stored on the line is trusted.
 	 *
-	 * @param \WC_Order_Item_Product $item The line.
-	 * @param Package                $pkg  What it would be issued as at list price.
+	 * @param \WC_Order              $order The order.
+	 * @param \WC_Order_Item_Product $item  The line.
+	 * @param Package                $pkg   What it would be issued as at list price.
 	 * @return Package
-	 * @throws \RuntimeException When the line has an agreed amount whose price is unreadable: issuing it
-	 *                           at list price would bill the customer more than was agreed.
+	 * @throws \RuntimeException When an amount was agreed but the order no longer matches it: issuing
+	 *                           the licence at either price would bill something nobody agreed.
 	 */
-	private function sold_at_agreed_amount( $item, Package $pkg ): Package {
-		$price = AgreedAmount::agreed_price( $item );
-		if ( null === $price ) {
+	private function sold_at_agreed_amount( \WC_Order $order, $item, Package $pkg ): Package {
+		$shares = AgreedAmount::verified_shares( $order, $item, $this );
+		if ( null === $shares ) {
 			return $pkg;
 		}
 		$sold             = clone $pkg;
-		$sold->price      = $price;
+		$sold->price      = $shares['licence'];
 		$sold->signup_fee = 0.0;
 		return $sold;
 	}
 
 	/**
-	 * A line's extras snapshot with each extra at its share of the order's agreed amount
-	 * (`_wplm_agreed_extras`, in snapshot order); the snapshot as stored when none was agreed.
+	 * A line's extras snapshot with each extra at its share of the order's agreed amount (worked out again,
+	 * {@see AgreedAmount::verified_shares()}); the snapshot as stored when none was agreed.
 	 *
-	 * @param \WC_Order_Item_Product $item The line.
-	 * @param string                 $json Its `_wplm_extras` snapshot.
+	 * @param \WC_Order              $order The order.
+	 * @param \WC_Order_Item_Product $item  The line.
+	 * @param string                 $json  Its `_wplm_extras` snapshot.
 	 * @return string
-	 * @throws \RuntimeException When an amount was agreed but the shares do not fit the snapshot: selling
-	 *                           the extras at list price would bill more than was agreed.
+	 * @throws \RuntimeException When an amount was agreed but the order no longer matches it.
 	 */
-	private function extras_at_agreed_amount( $item, string $json ): string {
-		$shares = AgreedAmount::agreed_extras( $item );
+	private function extras_at_agreed_amount( \WC_Order $order, $item, string $json ): string {
+		$shares = AgreedAmount::verified_shares( $order, $item, $this );
 		if ( null === $shares ) {
 			return $json;
 		}
 		$snapshot = json_decode( $json, true );
-		if ( ! is_array( $snapshot ) || ! is_array( $snapshot['items'] ?? null ) || count( $snapshot['items'] ) !== count( $shares ) ) {
+		if ( ! is_array( $snapshot ) || ! is_array( $snapshot['items'] ?? null ) || count( $snapshot['items'] ) !== count( $shares['extras'] ) ) {
 			throw new \RuntimeException( 'the agreed amount\'s add-on prices do not match the add-ons on this line; set the agreed amount again on the order screen' );
 		}
 		foreach ( array_keys( $snapshot['items'] ) as $n => $key ) {
 			if ( is_array( $snapshot['items'][ $key ] ) ) {
-				$snapshot['items'][ $key ]['amount'] = $shares[ $n ];
+				$snapshot['items'][ $key ]['amount'] = $shares['extras'][ $n ];
 			}
 		}
 		return (string) wp_json_encode( $snapshot );

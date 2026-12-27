@@ -44,12 +44,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
   - **Refused, with the reason:** an add-on for a licence the customer already has, a free-trial licence
     type, a quantity other than 1, an order with a coupon. One refused line refuses the order's agreed
     amount.
+  - **Fulfilment trusts nothing stored on the lines.** It works each share out again from the order's
+    agreed amount and the lines as they are now, and issues nothing (the order note says why; completing
+    again retries) unless the order still takes it: no coupon, quantity 1, within the list total,
+    nothing renewing free, and every licence line's total what the agreed amount makes it. So a coupon
+    applied after the amount was set (or applied and removed), a quantity or line total changed in the
+    items box, or meta written by hand never issues a licence at a price the order does not charge.
+    Saving the screen again with the same amount puts the lines right. With a coupon on the order the
+    field stays on screen with the reason, so it can be cleared.
+  - **The stored meta is protected.** The line meta is hidden from (and so refused by) the line meta
+    editor, and a REST write of the agreed-amount meta, on the order or a line, is refused (400).
+  - **Who.** Only WPLM's manage capability (`manage_options`, as for a subscription's Recurring Amount)
+    sees and sets the agreed amount: it sets what renewals bill. A shop manager still records the amount
+    received.
+  - **Numbers.** Amounts are numbers of 0 or more with no more decimals than the shop's prices
+    ("20.000" in a shop without decimals is refused, never read as 20). Both fields' formats and the
+    agreed amount's rules are checked before either is saved; the amount received's cap (at most the new
+    order total) is checked after the agreed amount is applied.
   - **Locked once issued.** After any of the order's licences or subscriptions exists, the amount is
     shown, not edited, and a posted value is ignored. A live subscription's price is changed on its own
     screen (License Manager → Subscriptions → Recurring Amount), as before.
   - An invalid amount saves nothing, shows why, and keeps the order from being marked Completed on that
-    save, so a licence is never issued at a price nobody agreed. If a line's stored shares are unreadable
-    at fulfilment, its licence is not issued (the order note says why) rather than issued at list.
+    save, so a licence is never issued at a price nobody agreed.
 - **Amount received** (per order, optional) for part payments. Set, the order note, the admin order totals,
   the customer's emails and My account show *Agreed · Received · Balance due* (agreed is the order total).
   Blank means paid in full and shows nothing. It stays editable after the licence is issued, to record a
@@ -60,6 +76,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
   (`manage_options`). The full key reaches the browser only for them, in a `data-` attribute, and never
   in a URL. New **Customer** (name and email, linked to the user) and **Order** (linked to the order)
   columns.
+- The licences list's Order column links by order id, without loading each row's order.
 - The order screen's **Licence keys** box lists every licence whose `order_id` is the order (not only
   those named in the order's meta), with Show / Copy, status and Edit / Revoke / Resend. Administrators
   only, on the posts and the HPOS order screen.
@@ -70,27 +87,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
   key masked, with Show / Copy for administrators.
 
 ### Tests
-- `AgreedAmountTest` (17), driven through WooCommerce's own order-screen save (items save, this feature,
+- `AgreedAmountTest` (24), driven through WooCommerce's own order-screen save (items save, this feature,
   order-data save): the discount and totals, the Completed email's order object and mail text, the
   subscription and renewal invoice at the agreed amount, the sign-up fee rule, blank and cleared,
-  validation blocking completion, the lock after fulfilment, refused lines, dynamic lines, an unreadable
-  price never issuing at list; extras: the proportional split with the rounding remainder on the licence
-  type, the licence subscription's items and renewal at the shares, a lifetime licence's add-ons
-  subscription renewing at the extra's share, an amount below the extras total, an extra that would
-  renew free refused, and the split itself (remainder up or down, a free licence type, two decimals);
-  amount received (three lines in the note, the screen and the email; validation; later payments;
-  renewals unaffected); and a shop whose prices include 16% tax (the customer pays exactly the agreed
-  amount, at 0 decimals).
+  validation blocking completion, the lock after fulfilment, refused lines, dynamic lines; extras: the
+  proportional split with the rounding remainder on the licence type, the licence subscription's items
+  and renewal at the shares, a lifetime licence's add-ons subscription renewing at the extra's share, an
+  amount below the extras total, an extra that would renew free refused, and the split itself (remainder
+  up or down, a free licence type, two decimals); two licence lines sharing one amount; the review's
+  cases: a coupon added after, a coupon added and removed, a quantity or line total changed after, price
+  meta written by hand, the line meta editor and the REST API refused, a shop manager unable to set it
+  but able to record a payment, too many decimals; amount received (three lines in the note, the screen
+  and the email; validation before anything is saved; later payments; renewals unaffected); and a shop
+  whose prices include 16% tax (the customer pays exactly the agreed amount, at 0 decimals).
 - `LicenceKeyRevealTest` (4): administrators get Show / Copy and the new columns; a shop manager or editor
   gets no full key anywhere in the HTML and no order box; the box lists exactly the order's licences by
   `order_id`.
-- Mutation-checked (22 mutants, all caught): the save hook at 45 instead of 35, each fulfilment path
-  without the agreed price, the extras fulfilled at list instead of their shares, the extras' shares
-  unread, an unreadable price falling back to list, no server-side lock, no status hold, no cap, the
-  sign-up fee kept, no received cap, a renewing part (licence or extra) left free, no rounding
-  remainder, the remainder always on the largest share, the split weighted by the first payment
-  instead of the price per period, tax not taken out of an amount entered with tax, the reveal or the
-  box (render, registration) without the capability, the box queried by the wrong column.
+- Mutation-checked on the final code (30 mutants, all caught): the save hook at 45 instead of 35, each
+  fulfilment path without the agreed price, the extras fulfilled at list instead of their shares, the
+  line's stored price trusted at fulfilment, no terms re-check at fulfilment, no line-total check at
+  fulfilment, an unchanged amount not re-applied to changed lines, the meta not hidden from the line
+  editor, the REST guard off, the agreed amount gated on `manage_woocommerce`, extra decimals accepted,
+  the amount received not checked before saving, the field hidden while refused but set, the split
+  weighted per line or by the first payment, no rounding remainder, the remainder always on the largest
+  share, no server-side lock, no status hold, no cap, the sign-up fee kept, no received cap, a renewing
+  part left free, tax not taken out of an amount entered with tax, the reveal or the box (render,
+  registration) without the capability, the box queried by the wrong column.
 
 ---
 
