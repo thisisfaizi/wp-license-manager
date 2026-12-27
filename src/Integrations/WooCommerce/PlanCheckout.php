@@ -1749,6 +1749,7 @@ class PlanCheckout {
 				}
 				try {
 					$pkg     = $this->package_from_snapshot( $snapshot, (int) $item->get_meta( '_wplm_plan_id' ) );
+					$pkg     = $this->sold_at_agreed_amount( $item, $pkg ); // The shop's agreed amount, if it set one.
 					$license = $this->fulfill_item( $order, $item, $pkg, $this->stored_dynamic_spec( $item ) );
 					if ( $license ) {
 						$issued[] = $license;
@@ -1846,7 +1847,9 @@ class PlanCheckout {
 			}
 
 			try {
-				$license = $this->fulfill_item( $order, $item, $pkg );
+				// Sold at the agreed amount when the shop set one (AgreedAmount): the subscription's
+				// recurring total and its item bill that, so every renewal does too.
+				$license = $this->fulfill_item( $order, $item, $this->sold_at_agreed_amount( $item, $pkg ) );
 				if ( $license ) {
 					$issued[] = $license;
 					$item->update_meta_data( '_wplm_license_ids', wp_json_encode( array( $license->id ) ) );
@@ -1917,6 +1920,8 @@ class PlanCheckout {
 				if ( isset( $snapshot['base_signup_fee'] ) && is_numeric( $snapshot['base_signup_fee'] ) && (float) $snapshot['base_signup_fee'] >= 0 ) {
 					$sold->signup_fee = (float) $snapshot['base_signup_fee'];
 				}
+				// An agreed amount comes off the licence type only; the extras keep their snapshot prices.
+				$sold     = $this->sold_at_agreed_amount( $item, $sold );
 				$license  = $this->fulfill_item( $order, $item, $sold );
 				$issued[] = $license;
 				$item->update_meta_data( '_wplm_license_ids', wp_json_encode( array( $license->id ) ) );
@@ -2373,6 +2378,121 @@ class PlanCheckout {
 		}
 
 		return $license;
+	}
+
+	// -------------------------------------------------------------------------
+	// Agreed amounts (a price the shop agreed below list, set on the order screen)
+	// -------------------------------------------------------------------------
+
+	/**
+	 * The licence type a line is issued as when the shop agreed an amount below list on the order
+	 * screen ({@see AgreedAmount}): a copy of the package whose price is the agreed licence-type price
+	 * (`_wplm_agreed_price`) and whose sign-up fee is waived. The package itself when no amount was
+	 * agreed. Its price becomes the subscription's recurring total and its item's line total, so every
+	 * renewal bills it.
+	 *
+	 * @param \WC_Order_Item_Product $item The line.
+	 * @param Package                $pkg  What it would be issued as at list price.
+	 * @return Package
+	 * @throws \RuntimeException When the line has an agreed amount whose price is unreadable: issuing it
+	 *                           at list price would bill the customer more than was agreed.
+	 */
+	private function sold_at_agreed_amount( $item, Package $pkg ): Package {
+		$price = AgreedAmount::agreed_price( $item );
+		if ( null === $price ) {
+			return $pkg;
+		}
+		$sold             = clone $pkg;
+		$sold->price      = $price;
+		$sold->signup_fee = 0.0;
+		return $sold;
+	}
+
+	/**
+	 * What an agreed amount on a line is measured against, or why the line cannot take one.
+	 *
+	 * - `list`: what the line costs at list price now (the licence type's first payment — sign-up fee
+	 *   and price, or the price for life — plus any extras);
+	 * - `cap`: the most it may be agreed at: the list price per billing period (a sign-up fee is waived,
+	 *   never discounted into the renewals), plus extras;
+	 * - `extras`: the extras' total, which keeps its price: the agreed amount may not be below it;
+	 * - `pkg`: the licence type at list price; `recurring` and `schedule` (every month) for the note.
+	 *
+	 * Null for a line that sells no new licence of a plan. A \WP_Error (shown on the order screen)
+	 * for a plan line that cannot take an agreed amount: an add-on for a licence the customer already
+	 * has, a free-trial licence type, a quantity other than 1, an order with a coupon.
+	 *
+	 * @param \WC_Order              $order The order.
+	 * @param \WC_Order_Item_Product $item  The line.
+	 * @return array{list: float, cap: float, extras: float, pkg: Package, recurring: bool, schedule: string}|\WP_Error|null
+	 */
+	public function agreed_terms( \WC_Order $order, $item ) {
+		if ( ! $item instanceof \WC_Order_Item_Product ) {
+			return null;
+		}
+		$decimals = max( 0, (int) wc_get_price_decimals() );
+		$extras   = 0.0;
+		$dynamic  = (string) $item->get_meta( '_wplm_dynamic_package' );
+		$json     = (string) $item->get_meta( '_wplm_extras' );
+		$pkg_id   = (int) $item->get_meta( '_wplm_package_id' );
+
+		if ( '' !== $dynamic ) {
+			try {
+				$pkg = $this->package_from_snapshot( $dynamic, (int) $item->get_meta( '_wplm_plan_id' ) );
+			} catch ( \RuntimeException $e ) {
+				return new \WP_Error( 'wplm_agreed_unreadable', $e->getMessage() );
+			}
+		} elseif ( $pkg_id > 0 ) {
+			$pkg = $this->lookup_package( $pkg_id );
+			if ( null === $pkg ) {
+				/* translators: %d: package id */
+				return new \WP_Error( 'wplm_agreed_no_package', sprintf( __( 'its licence type (package %d) no longer exists', 'wp-license-manager' ), $pkg_id ) );
+			}
+			$plan = $this->plans->get( $pkg->plan_id );
+			if ( null !== $plan && $plan->is_addon() ) {
+				return new \WP_Error( 'wplm_agreed_addon', __( 'it adds to a licence the customer already has. An agreed amount is for a new licence only', 'wp-license-manager' ) );
+			}
+			if ( '' !== $json ) {
+				$snapshot = json_decode( $json, true );
+				if ( ! is_array( $snapshot ) || ! is_array( $snapshot['items'] ?? null ) ) {
+					return new \WP_Error( 'wplm_agreed_unreadable', __( 'the add-ons bought on this line are unreadable', 'wp-license-manager' ) );
+				}
+				$pkg = clone $pkg;
+				if ( isset( $snapshot['base_price'] ) && is_numeric( $snapshot['base_price'] ) && (float) $snapshot['base_price'] >= 0 ) {
+					$pkg->price = (float) $snapshot['base_price'];
+				}
+				if ( isset( $snapshot['base_signup_fee'] ) && is_numeric( $snapshot['base_signup_fee'] ) && (float) $snapshot['base_signup_fee'] >= 0 ) {
+					$pkg->signup_fee = (float) $snapshot['base_signup_fee'];
+				}
+				foreach ( $snapshot['items'] as $extra ) {
+					$extras += is_array( $extra ) && is_numeric( $extra['amount'] ?? null ) ? (float) $extra['amount'] : 0.0;
+				}
+			}
+		} elseif ( '' !== $json && (int) $item->get_meta( '_wplm_addon_license_id' ) > 0 ) {
+			return new \WP_Error( 'wplm_agreed_addon', __( 'it adds to a licence the customer already has. An agreed amount is for a new licence only', 'wp-license-manager' ) );
+		} else {
+			return null; // Not a plan line.
+		}
+
+		if ( 1 !== (int) $item->get_quantity() ) {
+			return new \WP_Error( 'wplm_agreed_quantity', __( 'its quantity is not 1. Set the quantity to 1 first', 'wp-license-manager' ) );
+		}
+		if ( $pkg->is_recurring() && $pkg->trial_days > 0 ) {
+			return new \WP_Error( 'wplm_agreed_trial', __( 'its licence type starts with a free trial. Change the recurring amount on the subscription instead, once it exists', 'wp-license-manager' ) );
+		}
+		if ( array() !== $order->get_coupon_codes() ) {
+			return new \WP_Error( 'wplm_agreed_coupon', __( 'the order has a coupon. Remove the coupon first: the agreed amount is the whole discount', 'wp-license-manager' ) );
+		}
+
+		$fee = $pkg->is_recurring() ? (float) $pkg->signup_fee : 0.0;
+		return array(
+			'list'      => round( $fee + $pkg->price + $extras, $decimals ),
+			'cap'       => round( $pkg->price + $extras, $decimals ),
+			'extras'    => round( $extras, $decimals ),
+			'pkg'       => $pkg,
+			'recurring' => $pkg->is_recurring(),
+			'schedule'  => $pkg->is_recurring() ? AddonService::schedule( max( 1, (int) $pkg->billing_interval ), (string) $pkg->billing_period ) : '',
+		);
 	}
 
 	// -------------------------------------------------------------------------
