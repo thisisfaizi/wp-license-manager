@@ -16,9 +16,9 @@ defined( 'ABSPATH' ) || exit;
  *
  * The full key reaches the browser only for such a user, in a `data-wplm-key` attribute of the row;
  * anyone else gets the masked text and nothing more. It is never put in a URL. A nonce'd admin-ajax
- * reveal would keep keys out of the page source too, but the same user can already open each licence's
- * own screen, where the key is shown in full; the attribute adds no exposure for them and needs no
- * extra endpoint to secure. The script is a few lines, printed once per page.
+ * reveal would keep keys out of the page source too, but the same user can already download every key
+ * in full (Licenses → Export CSV); the attribute adds no exposure for them and needs no extra endpoint
+ * to secure. The script is a few lines, printed once per page.
  */
 class KeyReveal {
 

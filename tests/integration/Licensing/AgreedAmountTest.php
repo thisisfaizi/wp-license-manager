@@ -530,6 +530,42 @@ class AgreedAmountTest extends TestCase {
 		$this->assertEqualsWithDelta( 21500.0, (float) $renewal->get_total(), 0.001 );
 	}
 
+	public function test_with_prices_entered_including_tax_the_customer_pays_exactly_the_agreed_amount(): void {
+		update_option( 'woocommerce_calc_taxes', 'yes' );
+		update_option( 'woocommerce_prices_include_tax', 'yes' );
+		update_option( 'woocommerce_tax_display_cart', 'incl' );
+		update_option( 'woocommerce_default_country', 'PK' );
+		\WC_Tax::_insert_tax_rate(
+			array(
+				'tax_rate_country'  => '',
+				'tax_rate'          => '16.0000',
+				'tax_rate_name'     => 'GST',
+				'tax_rate_priority' => 1,
+				'tax_rate_compound' => 0,
+				'tax_rate_shipping' => 1,
+				'tax_rate_order'    => 1,
+				'tax_rate_class'    => '',
+			)
+		);
+		$order = $this->order_for( 'Monthly' );
+		// As the cart leaves it: the price entered with tax, stored without it.
+		$item = $this->line( $order );
+		$item->set_subtotal( (string) ( 50000 / 1.16 ) );
+		$item->set_total( (string) ( 50000 / 1.16 ) );
+		$item->save();
+		$order = wc_get_order( $order->get_id() );
+		$order->calculate_totals( true );
+		$this->assertEqualsWithDelta( 50000.0, (float) $order->get_total(), 0.001, 'List, tax included.' );
+
+		$order = $this->agreed( $order, '20000', array(), 'completed' );
+		$this->assertSame( array(), $this->errors() );
+		$this->assertEqualsWithDelta( 20000.0, (float) $order->get_total(), 0.001, 'Exactly the agreed amount, tax included.' );
+		$this->assertEqualsWithDelta( 30000.0, (float) $order->get_discount_total() + (float) $order->get_discount_tax(), 1.0, 'The discount, tax included.' );
+		$this->assertGreaterThan( 0.0, (float) $order->get_total_tax(), 'Tax is still charged on what is paid.' );
+		$sub = $this->make( \WPLM\Services\Subscriptions\SubscriptionService::class )->get( (int) $this->line( $order )->get_meta( '_wplm_subscription_id' ) );
+		$this->assertEqualsWithDelta( 20000.0, $sub->recurring_total, 0.001, 'The subscription carries the agreed amount as entered.' );
+	}
+
 	// ---------------------------------------------------------------------------------------------
 	// Amount received
 	// ---------------------------------------------------------------------------------------------
