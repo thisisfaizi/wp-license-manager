@@ -25,10 +25,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
     customer invoice / order details email goes to the customer.
   - **Renewals.** On a monthly or yearly licence, the subscription's licence item and each renewing
     add-on's item bill their new shares. On a lifetime licence, the add-ons subscription's items do the
-    same. Each recurring total is again the sum of its items. Items from other orders are not touched.
-    Renewal orders already created and unpaid keep their amounts. They are listed in the order note and
-    on the screen after the save, so they can be changed or cancelled by hand. A lifetime licence and
-    one-time add-ons only change the order.
+    same. Each recurring total is again the sum of its items, so a Recurring Amount set by hand on the
+    subscription screen is replaced (the note shows what it was). Items from other orders are not
+    touched. An add-on removed from its subscription since has nothing to change, and the note says so.
+    Add-ons still waiting to be added join at their new shares. Renewal orders already created and
+    unpaid keep their amounts. They are listed in the order note and on the screen after the save, so
+    they can be changed or cancelled by hand. A lifetime licence and one-time add-ons only change the
+    order.
   - **Orders with no split** (issued before 1.4.0, or at list price) are weighed at the list price the
     line recorded: its subtotal, less the extras' list prices and any sign-up fee, is the licence type's
     price per period. A trial line charged no price at checkout, so it uses the licence type's price.
@@ -36,7 +39,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
     Nothing that renews may be left at 0. A quantity other than 1, or an add-on for a licence the
     customer already has, refuses the change. A subscription whose items no longer match the order is
     refused, with a pointer to its own Recurring Amount: its licence item has moved to another line
-    (a plan switch), or its recurring amount was changed by hand.
+    (a plan switch), or it has an adjustment item (its recurring amount was changed by hand before an
+    add-on was added).
   - **A coupon does not refuse here.** It refuses an agreed amount on a line not yet issued so that a
     licence never goes out at a price the order does not charge. Nothing is issued on an issued order.
     WooCommerce locks a paid order's items, so the coupon came from checkout. The amount typed is the

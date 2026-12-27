@@ -1057,7 +1057,8 @@ class AgreedAmount {
 			&& self::totals_match( $plan['lines'], $shares ) && self::same_shares( $saved['split'], $shares ) ) {
 			return true; // Already that amount.
 		}
-		$subs = $this->subscription_changes( $plan, $shares );
+		$missing = array();
+		$subs    = $this->subscription_changes( $plan, $shares, $missing );
 		if ( is_string( $subs ) ) {
 			return array( $subs );
 		}
@@ -1089,7 +1090,7 @@ class AgreedAmount {
 		self::store_split( $order, $split );
 		$order->calculate_totals( wc_tax_enabled() );
 
-		$notes = array_merge( $notes, $this->apply_subscription_changes( $subs ) );
+		$notes = array_merge( $notes, $this->apply_subscription_changes( $subs ), $missing );
 		if ( array() !== $order->get_coupon_codes() ) {
 			$notes[] = sprintf(
 				/* translators: %s: coupon codes */
@@ -1099,8 +1100,17 @@ class AgreedAmount {
 		}
 		$renewals = self::renewals_text( $this->unpaid_renewals( array_keys( $subs ) ) );
 		if ( '' !== $renewals ) {
-			$notes[]         = $renewals;
-			$this->notices[] = $renewals;
+			$notes[] = $renewals;
+		}
+		$screen = array_filter( array_merge( $missing, array( $renewals ) ) );
+		if ( array() !== $screen ) {
+			// Shown after the save (WooCommerce's only message box there is its error box): say first that
+			// the change was made.
+			$this->notices[] = sprintf(
+				/* translators: %s: new agreed amount */
+				__( 'Agreed amount changed to %s.', 'wp-license-manager' ),
+				self::money( $amount, $cur )
+			) . ' ' . implode( ' ', $screen );
 		}
 		$user = wp_get_current_user();
 		$who  = $user instanceof \WP_User && $user->exists() ? ( '' !== (string) $user->display_name ? (string) $user->display_name : (string) $user->user_login ) : __( 'an unknown user', 'wp-license-manager' );
@@ -1215,13 +1225,15 @@ class AgreedAmount {
 	 * What each subscription item of the order's monthly / yearly parts bills after the change: the
 	 * licence type's item on the licence's subscription, and each renewing extra's item (on that
 	 * subscription, or on a lifetime licence's add-ons subscription). Items of other orders are never
-	 * touched; an extra not (or no longer) on a subscription has nothing to change.
+	 * touched. A renewing extra already added whose item is not on the subscription (removed since) has
+	 * nothing to change: it is named in `$missing`, for the note and the screen.
 	 *
-	 * @param array $plan   {@see issued_plan()}.
-	 * @param array $shares {@see split()}.
+	 * @param array    $plan    {@see issued_plan()}.
+	 * @param array    $shares  {@see split()}.
+	 * @param string[] $missing Filled with what renews on the order but is not on a subscription.
 	 * @return array<int, array<int, float>>|string Subscription id => item id => new line total; or why not.
 	 */
-	private function subscription_changes( array $plan, array $shares ) {
+	private function subscription_changes( array $plan, array $shares, array &$missing ) {
 		$changes = array();
 		$items   = array();
 		$read    = function ( int $sub_id ) use ( &$items ): array {
@@ -1257,18 +1269,26 @@ class AgreedAmount {
 				$changes[ $sub ][ $found->id ] = $share['licence'];
 			}
 			$extras_sub = $terms['recurring'] ? $sub : (int) $item->get_meta( '_wplm_addons_subscription_id' );
-			if ( $extras_sub <= 0 ) {
-				continue;
-			}
+			// Extras still waiting (not added yet) are added later at the new shares the split now holds.
+			$added = '' !== (string) $item->get_meta( '_wplm_entitlement_ids' );
 			foreach ( $terms['items'] as $n => $extra ) {
 				if ( ! $extra['renews'] ) {
 					continue;
 				}
-				foreach ( $read( $extras_sub ) as $sub_item ) {
+				$matched = false;
+				foreach ( $extras_sub > 0 ? $read( $extras_sub ) : array() as $sub_item ) {
 					if ( ! empty( $sub_item->meta['addon'] ) && (int) ( $sub_item->meta['order_item_id'] ?? 0 ) === (int) $item_id
 						&& (string) ( $sub_item->meta['extra_id'] ?? '' ) === (string) $extra['id'] ) {
 						$changes[ $extras_sub ][ $sub_item->id ] = $share['extras'][ $n ];
+						$matched                                 = true;
 					}
+				}
+				if ( ! $matched && $added ) {
+					$missing[] = sprintf(
+						/* translators: %s: add-on label */
+						__( '%s is no longer billed on a subscription, so no renewal of it changed.', 'wp-license-manager' ),
+						'' !== $extra['label'] ? $extra['label'] : $item->get_name()
+					);
 				}
 			}
 		}
@@ -1276,7 +1296,7 @@ class AgreedAmount {
 			foreach ( $read( $sub_id ) as $sub_item ) {
 				if ( ! empty( $sub_item->meta['adjustment'] ) ) {
 					/* translators: %d: subscription id */
-					return sprintf( __( 'Subscription #%d\'s recurring amount was changed by hand, so the agreed amount cannot be changed here. Change its Recurring Amount on the subscription screen.', 'wp-license-manager' ), $sub_id );
+					return sprintf( __( 'Subscription #%d has an adjustment item (its recurring amount was changed by hand before an add-on was added), so the agreed amount cannot be changed here. Change its Recurring Amount on the subscription screen.', 'wp-license-manager' ), $sub_id );
 				}
 			}
 		}

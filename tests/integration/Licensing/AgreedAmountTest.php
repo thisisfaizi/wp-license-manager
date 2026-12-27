@@ -1477,6 +1477,17 @@ class AgreedAmountTest extends TestCase {
 		$this->assertSame( array( 1000.0 ), array_map( static fn( $i ) => round( $i->line_total, 2 ), $this->subscription_items( $addons_id ) ) );
 		$this->assertEqualsWithDelta( 1000.0, (float) $this->make( SelfServiceRenewal::class )->create_renewal_order_object( $addons_id )->get_total(), 0.001, 'Its next renewal.' );
 		$this->assertSame( 0, (int) $this->line( $order )->get_meta( '_wplm_subscription_id' ), 'The licence itself stays paid once.' );
+		$this->assertSame( array(), $this->errors(), 'Every renewing part was found.' );
+
+		// FBR removed from the add-ons subscription since: nothing renews to change, and that is said.
+		$repo = $this->make( \WPLM\Repositories\SubscriptionRepository::class );
+		foreach ( $this->subscription_items( $addons_id ) as $sub_item ) {
+			$repo->delete_item( $sub_item->id );
+		}
+		$order = $this->change( $order, '24800' );
+		$this->assertEqualsWithDelta( 24800.0, (float) $order->get_total(), 0.001, 'The order still changes.' );
+		$this->assertStringContainsString( 'FBR is no longer billed on a subscription, so no renewal of it changed.', $this->notes( $order ) );
+		$this->assertStringContainsString( 'Agreed amount changed to ' . $this->money( 24800 ) . '. FBR is no longer billed', implode( ' ', $this->errors() ) );
 	}
 
 	public function test_an_unpaid_renewal_already_created_keeps_its_amount_and_is_listed(): void {
@@ -1493,7 +1504,7 @@ class AgreedAmountTest extends TestCase {
 		$this->assertEqualsWithDelta( 50000.0, (float) wc_get_order( $renewal->get_id() )->get_total(), 0.001, 'The unpaid renewal is not changed.' );
 		$text = 'Renewal orders already created and unpaid keep their old amounts: ' . $listed . '. Change or cancel them by hand.';
 		$this->assertStringContainsString( $text, $this->notes( $order ), 'Listed in the order note.' );
-		$this->assertContains( $text, $this->errors(), 'And on the screen after the save.' );
+		$this->assertContains( 'Agreed amount changed to ' . $this->money( 20000 ) . '. ' . $text, $this->errors(), 'And on the screen after the save, saying the change was made.' );
 		$this->assertSame( 'completed', $order->get_status(), 'The notice does not hold the order back.' );
 		$this->assertEqualsWithDelta( 20000.0, (float) $this->make( SelfServiceRenewal::class )->create_renewal_order_object( $sub_id )->get_total(), 0.001, 'A renewal created now bills the new amount.' );
 	}
@@ -1634,7 +1645,7 @@ class AgreedAmountTest extends TestCase {
 			)
 		);
 		$hand = $this->change( $hand, '20000' );
-		$this->assertStringContainsString( 'Subscription #' . $sub_id . '\'s recurring amount was changed by hand', implode( ' ', $this->errors() ) );
+		$this->assertStringContainsString( 'Subscription #' . $sub_id . ' has an adjustment item', implode( ' ', $this->errors() ) );
 		$this->assertEqualsWithDelta( 50000.0, (float) $hand->get_total(), 0.001, 'Nothing changed.' );
 		$this->clear_errors();
 		$moved  = $this->issued_at_list( $this->order_for( 'Monthly' ) );
@@ -1685,6 +1696,39 @@ class AgreedAmountTest extends TestCase {
 		$totals = array_map( static fn( $i ) => round( $i->line_total, 2 ), $this->subscription_items( $sub_id ) );
 		sort( $totals );
 		$this->assertSame( array( 594.0, 594.0, 19812.0 ), $totals, 'At their shares, read back from the line.' );
+		$this->assertEqualsWithDelta( 21000.0, $this->sub_total( $order ), 0.001 );
+	}
+
+	public function test_add_ons_still_waiting_when_the_amount_changes_are_added_at_the_new_shares(): void {
+		$order = $this->order_with_extras( 'Monthly', array( 'module:factory', 'module:pos' ) );
+		$break = true;
+		add_action(
+			'wplm_entitlement_saved',
+			static function ( $line, $op ) use ( &$break ) {
+				if ( $break && 'added' === $op && 'addon' === $line->source ) {
+					$break = false;
+					throw new \RuntimeException( 'database went away' );
+				}
+			},
+			10,
+			2
+		);
+		wc_get_order( $order->get_id() )->update_status( 'completed' ); // At list price: no split.
+		$order = wc_get_order( $order->get_id() );
+		$this->assertNotSame( '', (string) $this->line( $order )->get_meta( '_wplm_license_ids' ), 'The licence was issued.' );
+		$this->assertSame( '', (string) $this->line( $order )->get_meta( '_wplm_entitlement_ids' ), 'Its add-ons are still waiting.' );
+
+		$order = $this->change( $order, '21000' );
+		$this->assertSame( array(), $this->errors(), 'Waiting add-ons are not "no longer billed".' );
+		$this->assertStringNotContainsString( 'no longer billed', $this->notes( $order ) );
+		$this->assertEqualsWithDelta( 19812.0, $this->sub_total( $order ), 0.001, 'The licence item now; the add-ons join at their shares.' );
+
+		$order->update_status( 'processing' );
+		$order->update_status( 'completed' );
+		$sub_id = (int) $this->line( $order )->get_meta( '_wplm_subscription_id' );
+		$totals = array_map( static fn( $i ) => round( $i->line_total, 2 ), $this->subscription_items( $sub_id ) );
+		sort( $totals );
+		$this->assertSame( array( 594.0, 594.0, 19812.0 ), $totals );
 		$this->assertEqualsWithDelta( 21000.0, $this->sub_total( $order ), 0.001 );
 	}
 
