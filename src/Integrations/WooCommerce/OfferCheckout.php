@@ -114,7 +114,7 @@ class OfferCheckout {
 				}
 				foreach ( $offered as $key => $line ) {
 					$qty    = max( 1, (int) ( $contents[ $key ]['quantity'] ?? 1 ) );
-					$saving = ( $line['terms']['list_first'] - $line['terms']['offer_first'] ) * $qty;
+					$saving = self::offer_saving( $line['terms'] ) * $qty;
 					if ( (float) ( $by_item[ $key ] ?? 0 ) > $saving + 0.00001 ) {
 						$winner[ $key ] = 'coupon';
 					}
@@ -148,6 +148,22 @@ class OfferCheckout {
 	/** Whether WooCommerce can keep a coupon off one line (`woocommerce_coupon_get_items_to_apply`, 8.8+). */
 	private static function can_skip_lines(): bool {
 		return defined( 'WC_VERSION' ) && version_compare( WC_VERSION, '8.8', '>=' );
+	}
+
+	/**
+	 * What an offer saves on one unit of a line, for weighing it against a coupon: the larger of what it
+	 * takes off today's payment and off each later payment. Without a trial they are the same; with a
+	 * trial today's payment is the sign-up fee (never cut), and the offer's saving is on every payment
+	 * after the trial, so a coupon on the fee does not beat it just because it is the only saving today.
+	 *
+	 * @param array $terms Offer terms ({@see OfferService::terms()}).
+	 * @return float
+	 */
+	public static function offer_saving( array $terms ): float {
+		return max(
+			(float) $terms['list_first'] - (float) $terms['offer_first'],
+			(float) ( $terms['list_period'] ?? 0 ) - (float) ( $terms['offer_period'] ?? 0 )
+		);
 	}
 
 	/**
@@ -518,9 +534,9 @@ class OfferCheckout {
 	 * combine). Before WooCommerce 8.8 a coupon cannot skip a line, so the coupons win.
 	 *
 	 * Re-checked at creation: a line may carry `_wplm_offer_seen`, the id of the offer the customer was
-	 * shown (from `GET wplm/v1/offers`). If that offer no longer applies to the line, the order is
-	 * refused (409, `wplm_offer_ended`) and nothing is created, so the other site can show the price
-	 * that applies now.
+	 * shown (from `GET wplm/v1/offers`). If that offer is over (ended, switched off or deleted), the
+	 * order is refused (409, `wplm_offer_ended`) and nothing is created, so the other site can show the
+	 * price that applies now. An offer still on that does not price this line refuses nothing.
 	 *
 	 * @param mixed            $order    The order (not saved yet).
 	 * @param \WP_REST_Request $request  The request.
@@ -531,6 +547,27 @@ class OfferCheckout {
 		if ( ! $creating || ! $order instanceof \WC_Order ) {
 			return $order;
 		}
+		self::$rest_lines = array(); // One order at a time (a batch request creates several).
+		$placed           = false;
+		try {
+			$result = $this->rest_order_lines( $order, $request );
+			$placed = ! is_wp_error( $result );
+			return $result;
+		} finally {
+			if ( ! $placed ) {
+				self::$rest_lines = array(); // Refused: no line of it may keep an offer total.
+			}
+		}
+	}
+
+	/**
+	 * The work of {@see rest_order()}.
+	 *
+	 * @param \WC_Order $order   The order (not saved yet).
+	 * @param mixed     $request The request.
+	 * @return \WC_Order|\WP_Error
+	 */
+	private function rest_order_lines( \WC_Order $order, $request ) {
 		$codes = array();
 		if ( $request instanceof \WP_REST_Request && is_array( $request['coupon_lines'] ) ) {
 			foreach ( $request['coupon_lines'] as $line ) {
@@ -547,8 +584,12 @@ class OfferCheckout {
 			$seen = (int) $item->get_meta( '_wplm_offer_seen' );
 			$item->delete_meta_data( '_wplm_offer_seen' );
 			$terms = $this->line_offer( $item );
-			if ( $seen > 0 && ( null === $terms || (int) $terms['offer_id'] !== $seen ) ) {
-				$offer = $this->offers->repository()->find( $seen );
+			$shown = $seen > 0 ? $this->offers->repository()->find( $seen ) : null;
+			if ( $seen > 0 && ( null === $shown || ! $shown->is_live( OfferService::now() ) ) ) {
+				// Only an offer that is over (ended, switched off, deleted) refuses the order. One still
+				// on that does not price this line (another licence type, too small a price) does not:
+				// the line sells at whatever applies now, as the cart would.
+				$offer = $shown;
 				return new \WP_Error(
 					'wplm_offer_ended',
 					sprintf(
@@ -571,7 +612,7 @@ class OfferCheckout {
 			}
 			if ( array() !== $codes ) {
 				$saving = $saving ?? $this->coupon_savings( $order, $codes );
-				if ( ! self::can_skip_lines() || ( $saving[ spl_object_id( $item ) ] ?? 0.0 ) > $list - $offer + 0.00001 ) {
+				if ( ! self::can_skip_lines() || ( $saving[ spl_object_id( $item ) ] ?? 0.0 ) > self::offer_saving( $terms ) * $qty + 0.00001 ) {
 					$item->set_total( (string) $list ); // The coupons save more on it: at list price, for them.
 					$item->set_subtotal( (string) $list );
 					continue;

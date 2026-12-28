@@ -50,7 +50,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
   now and recorded like a checkout line, so it renews at the offer price. A line at any other price is
   left as sent. With coupons, the better price wins per line (the offer on a tie) and they never
   combine. A line may carry `_wplm_offer_seen` (the offer id the customer was shown): if that offer
-  no longer applies, the order is refused with 409 `wplm_offer_ended` and nothing is created.
+  is over (ended, switched off or deleted), the order is refused with 409 `wplm_offer_ended` and nothing
+  is created. An offer still on that does not price the line (another licence type, or a price it
+  cannot cut) refuses nothing: the line sells at whatever applies now.
+- **Offer or coupon, weighed fairly on a trial.** The cart and REST orders weigh an offer by the larger
+  of what it takes off today's payment and off each later payment. On a free trial with a sign-up fee,
+  today's payment is the fee alone (never cut), so a small coupon on the fee no longer beats an offer
+  that cuts every payment after the trial.
 - Filter `wplm_offers_now` (the time offers are judged at; for tests).
 - The translation template (`languages/wp-license-manager.pot`) is regenerated with every string.
 

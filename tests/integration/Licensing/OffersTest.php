@@ -91,6 +91,16 @@ class OffersTest extends TestCase {
 					'trial_days'       => 14,
 					'entitlements'     => $lines,
 				),
+				array(
+					'name'             => 'Monthly trial with fee',
+					'billing_type'     => 'recurring',
+					'billing_period'   => 'month',
+					'billing_interval' => 1,
+					'price'            => 5000,
+					'signup_fee'       => 10000,
+					'trial_days'       => 14,
+					'entitlements'     => $lines,
+				),
 			),
 			array(
 				'name'    => 'Acme Office',
@@ -638,6 +648,40 @@ class OffersTest extends TestCase {
 		$this->assertArrayHasKey( 'wplm_offer', WC()->cart->get_cart()[ $key ] );
 	}
 
+	public function test_on_a_trial_with_a_fee_a_small_coupon_loses_to_the_offer_and_a_big_one_wins(): void {
+		$this->offer();
+		$this->coupon( 'one', 'percent', 1 );
+		$this->coupon( 'half', 'percent', 50 );
+
+		// Today's payment is the 10,000 fee, which the offer never cuts; the offer takes 1,500 off every
+		// payment after the trial. 1% of the fee (100) saves less: the offer wins.
+		$this->cart( 'Monthly trial with fee' );
+		WC()->cart->apply_coupon( 'one' );
+		WC()->cart->calculate_totals();
+		$this->assertEqualsWithDelta( 10000.0, (float) WC()->cart->get_total( 'edit' ), 0.001, 'The fee in full; the coupon skips the offer line.' );
+		$order = $this->checkout();
+		$this->assertInstanceOf( \WC_Order::class, $order );
+		$this->assertNotSame( '', (string) $this->line( $order )->get_meta( OfferService::META_ID ) );
+		$this->assertEqualsWithDelta( 3500.0, $this->subscription( $this->complete( $order ) )->recurring_total, 0.001, 'Renews at the offer price.' );
+
+		// Half the fee (5,000) saves more than 1,500: the coupon wins, renewals at list.
+		$this->cart( 'Monthly trial with fee' );
+		WC()->cart->apply_coupon( 'half' );
+		WC()->cart->calculate_totals();
+		$this->assertEqualsWithDelta( 5000.0, (float) WC()->cart->get_total( 'edit' ), 0.001 );
+		$order = $this->checkout();
+		$this->assertSame( '', (string) $this->line( $order )->get_meta( OfferService::META_ID ) );
+		$this->assertEqualsWithDelta( 5000.0, $this->subscription( $this->complete( $order ) )->recurring_total, 0.001 );
+
+		// The same over the REST API.
+		$small = wc_get_order( (int) $this->rest_order( 'Monthly trial with fee', array(), null, array( 'coupon_lines' => array( array( 'code' => 'one' ) ) ) )->get_data()['id'] );
+		$this->assertEqualsWithDelta( 10000.0, (float) $small->get_total(), 0.001 );
+		$this->assertEqualsWithDelta( 3500.0, $this->subscription( $this->complete( $small ) )->recurring_total, 0.001 );
+		$big = wc_get_order( (int) $this->rest_order( 'Monthly trial with fee', array(), null, array( 'coupon_lines' => array( array( 'code' => 'half' ) ) ) )->get_data()['id'] );
+		$this->assertEqualsWithDelta( 5000.0, (float) $big->get_total(), 0.001 );
+		$this->assertEqualsWithDelta( 5000.0, $this->subscription( $this->complete( $big ) )->recurring_total, 0.001 );
+	}
+
 	public function test_a_bigger_coupon_wins_and_the_line_renews_at_list_price(): void {
 		$this->offer();
 		$this->coupon( 'half', 'percent', 50 );
@@ -1082,6 +1126,80 @@ class OffersTest extends TestCase {
 		sort( $totals );
 		$this->assertSame( array( 1050.0, 1050.0, 35000.0 ), $totals, 'Each add-on renews at its offer price.' );
 		$this->assertEqualsWithDelta( 37100.0, $this->renewal_total( $sub ), 0.001 );
+	}
+
+	public function test_a_rest_order_seeing_a_live_offer_that_does_not_price_its_line_sells_at_list(): void {
+		// An offer on Yearly only: a Monthly line sent with it (the site sends the shown offer on every
+		// line) is not refused, it sells at list.
+		$yearly = $this->offer(
+			array(
+				'plan_ids'    => array(),
+				'package_ids' => array( $this->package( 'Yearly' )->id ),
+			)
+		);
+		$res    = $this->rest_order( 'Monthly', array( '_wplm_offer_seen' => $yearly->id ) );
+		$this->assertSame( 201, $res->get_status(), (string) wp_json_encode( $res->get_data() ) );
+		$this->assertEqualsWithDelta( 50000.0, (float) wc_get_order( (int) $res->get_data()['id'] )->get_total(), 0.001 );
+		$this->service()->end_now( $yearly->id );
+
+		// A 6,000 fixed offer would make a 5,000 licence free, so it does not price it: list, not refused.
+		$this->now = self::T + 2 * DAY_IN_SECONDS;
+		$fixed     = $this->offer(
+			array(
+				'discount_type' => 'fixed',
+				'amount'        => '6000',
+				'starts_at'     => $this->local( $this->now - 60 ),
+				'ends_at'       => $this->local( $this->now + DAY_IN_SECONDS ),
+			)
+		);
+		$res       = $this->rest_order( 'Yearly with fee', array( '_wplm_offer_seen' => $fixed->id ) );
+		$this->assertSame( 201, $res->get_status(), (string) wp_json_encode( $res->get_data() ) );
+		$this->assertEqualsWithDelta( 7000.0, (float) wc_get_order( (int) $res->get_data()['id'] )->get_total(), 0.001, '2,000 fee + 5,000 at list.' );
+	}
+
+	public function test_a_refused_rest_order_leaves_no_offer_total_behind(): void {
+		$yearly  = $this->offer(
+			array(
+				'plan_ids'    => array(),
+				'package_ids' => array( $this->package( 'Yearly' )->id ),
+			)
+		);
+		$monthly = $this->offer(
+			array(
+				'name'        => 'Year-end Offer',
+				'plan_ids'    => array(),
+				'package_ids' => array( $this->package( 'Monthly' )->id ),
+			)
+		);
+		$this->service()->end_now( $monthly->id );
+		wp_set_current_user( $this->admin );
+		$line = fn( string $name, array $meta ) => array(
+			'product_id' => $this->product->get_id(),
+			'quantity'   => 1,
+			'subtotal'   => '50000',
+			'total'      => '50000',
+			'meta_data'  => array_merge( array( array( 'key' => '_wplm_package_id', 'value' => (string) $this->package( $name )->id ) ), $meta ),
+		);
+		$req = new \WP_REST_Request( 'POST', '/wc/v3/orders' );
+		$req->set_header( 'Content-Type', 'application/json' );
+		$req->set_body(
+			(string) wp_json_encode(
+				array(
+					'customer_id'    => $this->create_customer(),
+					'payment_method' => 'bacs',
+					'billing'        => array( 'email' => 'buyer@example.org' ),
+					'line_items'     => array(
+						$line( 'Yearly', array() ), // Sold at the Yearly offer first ...
+						$line( 'Monthly', array( array( 'key' => '_wplm_offer_seen', 'value' => (string) $monthly->id ) ) ), // ... then refused.
+					),
+				)
+			)
+		);
+		$this->assertSame( 409, rest_do_request( $req )->get_status() );
+		$lines = new \ReflectionProperty( OfferCheckout::class, 'rest_lines' );
+		$lines->setAccessible( true );
+		$this->assertSame( array(), $lines->getValue(), 'Nothing kept for the next order.' );
+		unset( $yearly );
 	}
 
 	public function test_a_rest_order_for_an_offer_that_has_ended_is_refused_and_nothing_is_created(): void {
