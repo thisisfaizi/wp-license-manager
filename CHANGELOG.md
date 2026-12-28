@@ -48,23 +48,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
   this shop with `POST /wc/v3/orders`): a licence line (`_wplm_package_id`, with its `_wplm_extras`
   snapshot if any) sent at its list price, or at the offer price, is sold at the offer that applies
   now and recorded like a checkout line, so it renews at the offer price. A line at any other price is
-  left as sent. With coupons, the better price wins per line (the offer on a tie) and they never
+  left as sent. With coupons, the same rule as the cart decides per line (below) and they never
   combine. A line may carry `_wplm_offer_seen` (the offer id the customer was shown): if that offer
   is over (ended, switched off or deleted), the order is refused with 409 `wplm_offer_ended` and nothing
   is created. An offer still on that does not price the line (another licence type, or a price it
   cannot cut) refuses nothing: the line sells at whatever applies now.
-- **Offer or coupon, weighed fairly on a trial.** The cart and REST orders weigh an offer by the larger
-  of what it takes off today's payment and off each later payment. On a free trial with a sign-up fee,
-  today's payment is the fee alone (never cut), so a small coupon on the fee no longer beats an offer
-  that cuts every payment after the trial.
 - Filter `wplm_offers_now` (the time offers are judged at; for tests).
 - The translation template (`languages/wp-license-manager.pot`) is regenerated with every string.
 
 ### Rules
-- **Coupons do not stack with an offer.** Per line, the better price wins: the coupon at list price, or
-  the offer price without the coupon; the offer wins a tie. A line where the coupon won is sold at list
-  less the coupon and renews at list (a coupon is paid once); the cart says why. Before WooCommerce
-  8.8, which cannot skip a coupon per line, a coupon always wins.
+- **Coupons do not stack with an offer: per line, the one that costs the customer less over three
+  years wins** (owner decision 2026-12-28; `OfferService::COMPARE_YEARS`, filter
+  `wplm_offer_compare_years`). The offer's total is today's payment at the offer (the sign-up fee in
+  full) plus every later payment at the offer price, since renewals keep it. The coupon's total is
+  today's payment less the coupon, plus every later payment at list, because renewals bill without
+  coupons, so a WooCommerce coupon is once-only. Payments counted: monthly 36, yearly 3, lifetime 1; a
+  trial moves the first paid period to its end. The offer wins a tie. So a once-only 50% coupon loses
+  to a 30% yearly offer (125,000 against 105,000), a coupon on a trial's sign-up fee does not beat the
+  offer, and on a lifetime licence the bigger saving wins. One helper decides for the cart and REST
+  orders (`OfferService::offer_beats_coupon()`). A line where the coupon won is sold at list less the
+  coupon and renews at list; the cart says why. Before WooCommerce 8.8, which cannot skip a coupon per
+  line, a coupon always wins.
+- **Renewals keep the offer price for the life of the subscription**, long after the offer ends (owner
+  decision 2026-12-28; pinned by a test 400 days on).
 - **An agreed amount overrides the offer** (the subscription bills the agreed amount). Clearing the
   agreed amount goes back to the offer price the order was placed at.
 - **The sign-up fee is charged in full.** The offer comes off the licence price only, so a 1.4.1

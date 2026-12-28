@@ -54,6 +54,14 @@ class OfferService {
 
 	/** Line meta: the offer's id (also what "used" is counted from). */
 	public const META_ID = '_wplm_offer_id';
+	/**
+	 * Years over which an offer and a coupon are compared for a licence line (filter
+	 * `wplm_offer_compare_years`). The customer gets whichever costs them less in total over this time:
+	 * the offer (the sign-up fee, then every payment at the offer price) or the coupon (as WooCommerce
+	 * applies it, the rest at list price). Owner decision 2026-12-28: three years.
+	 */
+	public const COMPARE_YEARS = 3;
+
 	/** Line meta: the terms the line was sold at (JSON). */
 	public const META_TERMS = '_wplm_offer';
 	/** Order meta: the offers its lines were sold at (JSON list of {id, name}). */
@@ -200,6 +208,56 @@ class OfferService {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * How many payments a licence type takes within {@see COMPARE_YEARS} of buying it: today's, then one
+	 * each period until the time is up. A free trial moves the first paid period to the trial's end
+	 * (today's payment is then the sign-up fee alone). Lifetime and one-time types: 1.
+	 *
+	 * @param Package $pkg The licence type.
+	 * @return int Paid periods (today's payment counts as one unless there is a trial).
+	 */
+	public static function periods_in_compare_window( Package $pkg ): int {
+		if ( ! $pkg->is_recurring() ) {
+			return 1;
+		}
+		$years = max( 1, (int) apply_filters( 'wplm_offer_compare_years', self::COMPARE_YEARS ) );
+		$unit  = in_array( $pkg->billing_period, array( 'day', 'week', 'month', 'year' ), true ) ? $pkg->billing_period : 'month';
+		$step  = max( 1, (int) $pkg->billing_interval );
+		$start = new \DateTimeImmutable( '2001-01-01 00:00:00', new \DateTimeZone( 'UTC' ) ); // Any fixed day: no drift by run date.
+		$end   = $start->modify( '+' . $years . ' years' );
+		$at    = (int) $pkg->trial_days > 0 ? $start->modify( '+' . (int) $pkg->trial_days . ' days' ) : $start;
+		$count = 0;
+		while ( $at < $end && $count < 10000 ) {
+			++$count;
+			$at = $at->modify( '+' . $step . ' ' . $unit );
+		}
+		return max( 1, $count );
+	}
+
+	/**
+	 * Whether a licence line sells at its offer rather than with a coupon: the offer wins when what the
+	 * customer pays over {@see COMPARE_YEARS} at the offer is no more than with the coupon (a tie goes to
+	 * the offer). The one rule for the cart and orders placed over the REST API.
+	 *
+	 * - Offer: today's payment at the offer (the sign-up fee in full), then every later payment at the
+	 *   offer price: renewals keep it.
+	 * - Coupon: today's payment less what the coupon takes off it, then every later payment less
+	 *   `$coupon_each`. WP License Manager bills renewals without coupons, so a WooCommerce coupon is
+	 *   once-only and `$coupon_each` is 0; it is there for a coupon that discounts every payment.
+	 *
+	 * @param array $terms        Offer terms with `periods` ({@see terms()}, {@see periods_in_compare_window()}).
+	 * @param float $coupon_first What the coupon takes off today's payment of one unit.
+	 * @param float $coupon_each  What it takes off each later payment of one unit.
+	 * @return bool
+	 */
+	public static function offer_beats_coupon( array $terms, float $coupon_first, float $coupon_each = 0.0 ): bool {
+		$periods = max( 1, (int) ( $terms['periods'] ?? 1 ) );
+		$later   = ! empty( $terms['recurring'] ) ? ( ! empty( $terms['trial'] ) ? $periods : $periods - 1 ) : 0;
+		$offer   = (float) $terms['offer_first'] + $later * (float) $terms['offer_period'];
+		$coupon  = (float) $terms['list_first'] - $coupon_first + $later * ( (float) $terms['list_period'] - $coupon_each );
+		return $offer <= $coupon + 0.00001;
 	}
 
 	/**

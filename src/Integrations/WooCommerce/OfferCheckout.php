@@ -19,9 +19,11 @@ use WPLM\Services\OfferService;
  * once it ends, even when the product page the customer saw was cached. The customer is told (once) and
  * a checkout started on a cart priced at the offer is stopped once, so nobody pays list price unawares.
  *
- * **Coupons do not stack with an offer: on each licence line the better price wins.** A coupon's saving on
- * the line at list price ({@see \WC_Discounts}) is compared with the offer's saving on today's payment;
- * the offer wins a tie. Where the offer wins, coupons skip the line; where the coupon wins, the line is
+ * **Coupons do not stack with an offer: on each licence line the cheaper one for the customer wins.**
+ * What the customer would pay over {@see OfferService::COMPARE_YEARS} years at the offer (renewals keep
+ * it) is compared with what they would pay with the coupon (its saving on the line at list price, by
+ * {@see \WC_Discounts}, on today's payment; renewals at list): {@see OfferService::offer_beats_coupon()}.
+ * The offer wins a tie. Where the offer wins, coupons skip the line; where the coupon wins, the line is
  * at list price and the coupon applies. The line says which, and why. A coupon is paid once: a line where
  * the coupon won renews at list price, as any coupon line does. (On WooCommerce before 8.8, which cannot
  * keep a coupon off one line, any coupon in the cart puts every line at list price.)
@@ -83,8 +85,8 @@ class OfferCheckout {
 	// -------------------------------------------------------------------------
 
 	/**
-	 * Price the cart's licence lines: each at its offer price, unless a coupon saves the customer more on
-	 * that line. Called by {@see PlanCheckout::apply_package_price()} with every licence line's list
+	 * Price the cart's licence lines: each at its offer price, unless a coupon costs the customer less on
+	 * that line over {@see OfferService::COMPARE_YEARS} years. Called by {@see PlanCheckout::apply_package_price()} with every licence line's list
 	 * price set already.
 	 *
 	 * @param \WC_Cart $cart  The cart.
@@ -113,9 +115,8 @@ class OfferCheckout {
 					$this->measuring = false;
 				}
 				foreach ( $offered as $key => $line ) {
-					$qty    = max( 1, (int) ( $contents[ $key ]['quantity'] ?? 1 ) );
-					$saving = self::offer_saving( $line['terms'] ) * $qty;
-					if ( (float) ( $by_item[ $key ] ?? 0 ) > $saving + 0.00001 ) {
+					$qty = max( 1, (int) ( $contents[ $key ]['quantity'] ?? 1 ) );
+					if ( ! OfferService::offer_beats_coupon( $line['terms'], (float) ( $by_item[ $key ] ?? 0 ) / $qty ) ) {
 						$winner[ $key ] = 'coupon';
 					}
 				}
@@ -136,7 +137,7 @@ class OfferCheckout {
 			}
 			$contents[ $key ]['data']->set_price( $line['list'] );
 			if ( null !== $line['terms'] ) {
-				$contents[ $key ]['wplm_offer_lost'] = (string) $line['terms']['name']; // A coupon saves more.
+				$contents[ $key ]['wplm_offer_lost'] = (string) $line['terms']['name']; // The coupon costs less.
 			} elseif ( null !== $had ) {
 				// Priced at an offer before, not now: it ended (or no longer covers this licence type).
 				$contents[ $key ]['wplm_offer_ended'] = (string) ( $had['name'] ?? '' );
@@ -148,22 +149,6 @@ class OfferCheckout {
 	/** Whether WooCommerce can keep a coupon off one line (`woocommerce_coupon_get_items_to_apply`, 8.8+). */
 	private static function can_skip_lines(): bool {
 		return defined( 'WC_VERSION' ) && version_compare( WC_VERSION, '8.8', '>=' );
-	}
-
-	/**
-	 * What an offer saves on one unit of a line, for weighing it against a coupon: the larger of what it
-	 * takes off today's payment and off each later payment. Without a trial they are the same; with a
-	 * trial today's payment is the sign-up fee (never cut), and the offer's saving is on every payment
-	 * after the trial, so a coupon on the fee does not beat it just because it is the only saving today.
-	 *
-	 * @param array $terms Offer terms ({@see OfferService::terms()}).
-	 * @return float
-	 */
-	public static function offer_saving( array $terms ): float {
-		return max(
-			(float) $terms['list_first'] - (float) $terms['offer_first'],
-			(float) ( $terms['list_period'] ?? 0 ) - (float) ( $terms['offer_period'] ?? 0 )
-		);
 	}
 
 	/**
@@ -259,8 +244,8 @@ class OfferCheckout {
 		} elseif ( '' !== (string) ( $cart_item['wplm_offer_lost'] ?? '' ) ) {
 			$items[] = array(
 				'key'   => __( 'Offer', 'wp-license-manager' ),
-				/* translators: %s: offer name */
-				'value' => sprintf( __( 'Your coupon saves you more than the %s on this licence, so the coupon is used instead. Offers and coupons do not combine.', 'wp-license-manager' ), (string) $cart_item['wplm_offer_lost'] ),
+				/* translators: 1: offer name, 2: number of years */
+				'value' => sprintf( __( 'Over %2$d years your coupon costs you less than the %1$s on this licence, so the coupon is used instead. Offers and coupons do not combine.', 'wp-license-manager' ), (string) $cart_item['wplm_offer_lost'], max( 1, (int) apply_filters( 'wplm_offer_compare_years', OfferService::COMPARE_YEARS ) ) ),
 			);
 		}
 		return $items;
@@ -421,6 +406,7 @@ class OfferCheckout {
 			return null;
 		}
 		$terms['recurring'] = $pkg->is_recurring();
+		$terms['periods']   = OfferService::periods_in_compare_window( $pkg );
 		$terms['schedule']  = $pkg->is_recurring() ? \WPLM\Services\AddonService::schedule( max( 1, (int) $pkg->billing_interval ), (string) $pkg->billing_period ) : '';
 		return $terms;
 	}
@@ -529,7 +515,8 @@ class OfferCheckout {
 	 * line (`_wplm_package_id`, with its `_wplm_extras` snapshot if any) sent at its list price, or
 	 * already at the offer price, is sold at the offer that applies now and recorded like a checkout
 	 * line, so it renews at the offer price. A line at any other price is left as sent (a negotiated
-	 * price). With coupons, each line gets whichever saves more, the offer winning a tie; the coupons
+	 * price). With coupons, each line gets whichever costs the customer less over three years
+	 * ({@see OfferService::offer_beats_coupon()}), the offer winning a tie; the coupons
 	 * then skip the lines sold at the offer, and a line the coupons won is at list price (they never
 	 * combine). Before WooCommerce 8.8 a coupon cannot skip a line, so the coupons win.
 	 *
@@ -612,7 +599,7 @@ class OfferCheckout {
 			}
 			if ( array() !== $codes ) {
 				$saving = $saving ?? $this->coupon_savings( $order, $codes );
-				if ( ! self::can_skip_lines() || ( $saving[ spl_object_id( $item ) ] ?? 0.0 ) > self::offer_saving( $terms ) * $qty + 0.00001 ) {
+				if ( ! self::can_skip_lines() || ! OfferService::offer_beats_coupon( $terms, ( $saving[ spl_object_id( $item ) ] ?? 0.0 ) / $qty ) ) {
 					$item->set_total( (string) $list ); // The coupons save more on it: at list price, for them.
 					$item->set_subtotal( (string) $list );
 					continue;

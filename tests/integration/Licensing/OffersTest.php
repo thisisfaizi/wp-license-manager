@@ -97,7 +97,7 @@ class OffersTest extends TestCase {
 					'billing_period'   => 'month',
 					'billing_interval' => 1,
 					'price'            => 5000,
-					'signup_fee'       => 10000,
+					'signup_fee'       => 1000,
 					'trial_days'       => 14,
 					'entitlements'     => $lines,
 				),
@@ -648,55 +648,109 @@ class OffersTest extends TestCase {
 		$this->assertArrayHasKey( 'wplm_offer', WC()->cart->get_cart()[ $key ] );
 	}
 
-	public function test_on_a_trial_with_a_fee_a_small_coupon_loses_to_the_offer_and_a_big_one_wins(): void {
+	public function test_on_a_trial_with_a_fee_a_small_coupon_loses_to_the_offer_and_it_renews_at_the_offer_price(): void {
 		$this->offer();
 		$this->coupon( 'one', 'percent', 1 );
-		$this->coupon( 'half', 'percent', 50 );
 
-		// Today's payment is the 10,000 fee, which the offer never cuts; the offer takes 1,500 off every
-		// payment after the trial. 1% of the fee (100) saves less: the offer wins.
+		// Today's payment is the 1,000 fee, which the offer never cuts. Over three years the offer costs
+		// 1,000 + 36 x 3,500 and the coupon 990 + 36 x 5,000: the offer wins.
 		$this->cart( 'Monthly trial with fee' );
 		WC()->cart->apply_coupon( 'one' );
 		WC()->cart->calculate_totals();
-		$this->assertEqualsWithDelta( 10000.0, (float) WC()->cart->get_total( 'edit' ), 0.001, 'The fee in full; the coupon skips the offer line.' );
+		$this->assertEqualsWithDelta( 1000.0, (float) WC()->cart->get_total( 'edit' ), 0.001, 'The fee in full; the coupon skips the offer line.' );
 		$order = $this->checkout();
 		$this->assertInstanceOf( \WC_Order::class, $order );
 		$this->assertNotSame( '', (string) $this->line( $order )->get_meta( OfferService::META_ID ) );
 		$this->assertEqualsWithDelta( 3500.0, $this->subscription( $this->complete( $order ) )->recurring_total, 0.001, 'Renews at the offer price.' );
 
-		// Half the fee (5,000) saves more than 1,500: the coupon wins, renewals at list.
-		$this->cart( 'Monthly trial with fee' );
-		WC()->cart->apply_coupon( 'half' );
-		WC()->cart->calculate_totals();
-		$this->assertEqualsWithDelta( 5000.0, (float) WC()->cart->get_total( 'edit' ), 0.001 );
-		$order = $this->checkout();
-		$this->assertSame( '', (string) $this->line( $order )->get_meta( OfferService::META_ID ) );
-		$this->assertEqualsWithDelta( 5000.0, $this->subscription( $this->complete( $order ) )->recurring_total, 0.001 );
-
 		// The same over the REST API.
-		$small = wc_get_order( (int) $this->rest_order( 'Monthly trial with fee', array(), null, array( 'coupon_lines' => array( array( 'code' => 'one' ) ) ) )->get_data()['id'] );
-		$this->assertEqualsWithDelta( 10000.0, (float) $small->get_total(), 0.001 );
-		$this->assertEqualsWithDelta( 3500.0, $this->subscription( $this->complete( $small ) )->recurring_total, 0.001 );
-		$big = wc_get_order( (int) $this->rest_order( 'Monthly trial with fee', array(), null, array( 'coupon_lines' => array( array( 'code' => 'half' ) ) ) )->get_data()['id'] );
-		$this->assertEqualsWithDelta( 5000.0, (float) $big->get_total(), 0.001 );
-		$this->assertEqualsWithDelta( 5000.0, $this->subscription( $this->complete( $big ) )->recurring_total, 0.001 );
+		$rest = wc_get_order( (int) $this->rest_order( 'Monthly trial with fee', array(), null, array( 'coupon_lines' => array( array( 'code' => 'one' ) ) ) )->get_data()['id'] );
+		$this->assertEqualsWithDelta( 1000.0, (float) $rest->get_total(), 0.001 );
+		$this->assertEqualsWithDelta( 3500.0, $this->subscription( $this->complete( $rest ) )->recurring_total, 0.001 );
 	}
 
-	public function test_a_bigger_coupon_wins_and_the_line_renews_at_list_price(): void {
+	public function test_offer_against_coupon_is_what_the_customer_pays_over_three_years(): void {
+		$terms = fn( string $name ) => OfferCheckout::with_schedule( $this->service()->best_for( $this->package( $name ) ), $this->package( $name ) );
+		$this->offer();
+		$this->assertSame( 3, $this->terms_periods( 'Yearly' ) );
+		$this->assertSame( 36, $this->terms_periods( 'Monthly' ) );
+		$this->assertSame( 36, $this->terms_periods( 'Monthly with trial' ), 'A 14-day trial: 36 monthly payments still fall within three years.' );
+		$this->assertSame( 1, $this->terms_periods( 'Lifetime' ) );
+
+		// Yearly 50,000, 30% offer: 35,000 x 3 = 105,000.
+		$this->assertTrue( OfferService::offer_beats_coupon( $terms( 'Yearly' ), 25000.0 ), 'A once-only 50% coupon: 25,000 + 2 x 50,000 = 125,000.' );
+		$this->assertFalse( OfferService::offer_beats_coupon( $terms( 'Yearly' ), 20000.0, 20000.0 ), 'A 40% coupon on every payment: 30,000 x 3 = 90,000.' );
+		$this->assertTrue( OfferService::offer_beats_coupon( $terms( 'Yearly' ), 15000.0, 15000.0 ), 'A 30% coupon on every payment: a tie goes to the offer.' );
+		$this->assertFalse( OfferService::offer_beats_coupon( $terms( 'Yearly' ), 47500.0 ), 'A once-only 95% coupon: 2,500 + 100,000 = 102,500.' );
+		// Monthly 50,000: the offer is 36 x 35,000 = 1,260,000.
+		$this->assertTrue( OfferService::offer_beats_coupon( $terms( 'Monthly' ), 50000.0 ), 'Even a free first month: 35 x 50,000 = 1,750,000.' );
+		$this->assertFalse( OfferService::offer_beats_coupon( $terms( 'Monthly' ), 20000.0, 20000.0 ), 'A 40% coupon every month: 36 x 30,000 = 1,080,000.' );
+		// Lifetime: one payment, so a bigger once-only coupon wins.
+		$this->assertFalse( OfferService::offer_beats_coupon( $terms( 'Lifetime' ), 25000.0 ) );
+		$this->assertTrue( OfferService::offer_beats_coupon( $terms( 'Lifetime' ), 10000.0 ) );
+		// Trial with a 1,000 fee: 1,000 + 36 x 3,500 against 990 + 36 x 5,000.
+		$this->assertTrue( OfferService::offer_beats_coupon( $terms( 'Monthly trial with fee' ), 10.0 ) );
+
+		// The window is a filter.
+		add_filter( 'wplm_offer_compare_years', static fn() => 1 );
+		$this->assertSame( 12, $this->terms_periods( 'Monthly' ) );
+		remove_all_filters( 'wplm_offer_compare_years' );
+	}
+
+	private function terms_periods( string $name ): int {
+		return OfferService::periods_in_compare_window( $this->package( $name ) );
+	}
+
+	public function test_an_agreed_amount_overrides_an_offer_and_a_coupon(): void {
+		$this->offer();
+		$this->coupon( 'almost', 'percent', 95 );
+		$this->cart( 'Yearly' );
+		WC()->cart->apply_coupon( 'almost' );
+		$order = $this->checkout();
+		wp_set_current_user( $this->admin );
+		$agreed = $this->agreed_amount();
+		$this->assertStringContainsString( 'coupon', implode( ' ', (array) $agreed->save( wc_get_order( $order->get_id() ), '20000', null ) ), 'With a coupon on the order, the coupon goes first: the agreed amount is the whole discount.' );
+		$order = wc_get_order( $order->get_id() );
+		$order->remove_coupon( 'almost' );
+		$order->save();
+		$this->assertSame( array(), $agreed->save( wc_get_order( $order->get_id() ), '20000', null ) );
+		$sub = $this->subscription( $this->complete( wc_get_order( $order->get_id() ) ) );
+		$this->assertEqualsWithDelta( 20000.0, $sub->recurring_total, 0.001, 'Neither the offer nor list: the agreed amount.' );
+	}
+
+	public function test_a_once_only_coupon_that_saves_more_today_loses_to_the_offer_over_three_years(): void {
 		$this->offer();
 		$this->coupon( 'half', 'percent', 50 );
 		$key = $this->cart( 'Yearly' );
 		WC()->cart->apply_coupon( 'half' );
 		WC()->cart->calculate_totals();
-		$this->assertEqualsWithDelta( 25000.0, (float) WC()->cart->get_total( 'edit' ), 0.001, 'Not 17,500: the coupon at list price, without the offer.' );
+		$this->assertEqualsWithDelta( 35000.0, (float) WC()->cart->get_total( 'edit' ), 0.001, 'The offer: 105,000 over three years against 125,000 with the coupon.' );
+		$this->assertArrayHasKey( 'wplm_offer', WC()->cart->get_cart()[ $key ] );
+		$this->assertEqualsWithDelta( 35000.0, $this->subscription( $this->complete( $this->checkout() ) )->recurring_total, 0.001 );
+	}
+
+	public function test_a_coupon_that_costs_less_over_three_years_wins_and_the_line_renews_at_list_price(): void {
+		$this->offer();
+		$this->coupon( 'almost', 'percent', 95 );
+		$key = $this->cart( 'Yearly' );
+		WC()->cart->apply_coupon( 'almost' );
+		WC()->cart->calculate_totals();
+		$this->assertEqualsWithDelta( 2500.0, (float) WC()->cart->get_total( 'edit' ), 0.001, '2,500 + 2 x 50,000 = 102,500 is less than 105,000.' );
 		$item = WC()->cart->get_cart()[ $key ];
 		$this->assertArrayNotHasKey( 'wplm_offer', $item );
-		$this->assertStringContainsString( 'Your coupon saves you more than the Ramazan Offer', (string) wp_json_encode( apply_filters( 'woocommerce_get_item_data', array(), $item ) ) );
+		$this->assertStringContainsString( 'Over 3 years your coupon costs you less than the Ramazan Offer', (string) wp_json_encode( apply_filters( 'woocommerce_get_item_data', array(), $item ) ) );
 
 		$order = $this->checkout();
 		$this->assertInstanceOf( \WC_Order::class, $order );
 		$this->assertSame( '', (string) $this->line( $order )->get_meta( OfferService::META_ID ), 'A line where the coupon won carries no offer.' );
 		$this->assertEqualsWithDelta( 50000.0, $this->subscription( $this->complete( $order ) )->recurring_total, 0.001, 'A coupon is paid once: renewals at list.' );
+
+		// Lifetime is one payment: a once-only 50% coupon beats a 30% offer.
+		$this->coupon( 'half', 'percent', 50 );
+		$this->cart( 'Lifetime' );
+		WC()->cart->apply_coupon( 'half' );
+		WC()->cart->calculate_totals();
+		$this->assertEqualsWithDelta( 25000.0, (float) WC()->cart->get_total( 'edit' ), 0.001 );
 	}
 
 	public function test_an_agreed_amount_overrides_the_offer_and_clearing_it_goes_back_to_the_offer(): void {
@@ -1227,15 +1281,15 @@ class OffersTest extends TestCase {
 		$coupon = $this->rest_order( 'Yearly', array(), null, array( 'coupon_lines' => array( array( 'code' => 'save10' ) ) ) );
 		$this->assertSame( 201, $coupon->get_status(), (string) wp_json_encode( $coupon->get_data() ) );
 		$order = wc_get_order( (int) $coupon->get_data()['id'] );
-		$this->assertSame( (string) $offer->id, (string) $this->line( $order )->get_meta( OfferService::META_ID ), 'The offer saves more: it wins.' );
+		$this->assertSame( (string) $offer->id, (string) $this->line( $order )->get_meta( OfferService::META_ID ), 'The offer costs less over three years: it wins.' );
 		$this->assertEqualsWithDelta( 35000.0, (float) $order->get_total(), 0.001, 'Never both.' );
 
-		$this->coupon( 'save80', 'percent', 80 );
-		$big   = $this->rest_order( 'Yearly', array( '_wplm_offer_seen' => $offer->id ), null, array( 'coupon_lines' => array( array( 'code' => 'save80' ) ) ) );
+		$this->coupon( 'save95', 'percent', 95 );
+		$big   = $this->rest_order( 'Yearly', array( '_wplm_offer_seen' => $offer->id ), null, array( 'coupon_lines' => array( array( 'code' => 'save95' ) ) ) );
 		$this->assertSame( 201, $big->get_status(), (string) wp_json_encode( $big->get_data() ) );
 		$order = wc_get_order( (int) $big->get_data()['id'] );
-		$this->assertSame( '', (string) $this->line( $order )->get_meta( OfferService::META_ID ), 'The coupon saves more: no offer.' );
-		$this->assertEqualsWithDelta( 10000.0, (float) $order->get_total(), 0.001, 'Coupon on the list price.' );
+		$this->assertSame( '', (string) $this->line( $order )->get_meta( OfferService::META_ID ), 'The coupon costs less over three years: no offer.' );
+		$this->assertEqualsWithDelta( 2500.0, (float) $order->get_total(), 0.001, 'Coupon on the list price.' );
 	}
 
 	/** Package extras: two monthly modules on a recurring licence type. */

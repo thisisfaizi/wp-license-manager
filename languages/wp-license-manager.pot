@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-28T13:42:30+00:00\n"
+"POT-Creation-Date: 2026-12-28T13:46:55+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wp-license-manager\n"
@@ -1555,10 +1555,10 @@ msgid "During its dates an offer lowers the price of the licence types it covers
 msgstr ""
 
 #: src/Admin/Screens/OfferScreen.php:91
-#: src/Integrations/WooCommerce/OfferCheckout.php:256
-#: src/Integrations/WooCommerce/OfferCheckout.php:261
-#: src/Integrations/WooCommerce/OfferCheckout.php:440
-#: src/Integrations/WooCommerce/OfferCheckout.php:906
+#: src/Integrations/WooCommerce/OfferCheckout.php:241
+#: src/Integrations/WooCommerce/OfferCheckout.php:246
+#: src/Integrations/WooCommerce/OfferCheckout.php:426
+#: src/Integrations/WooCommerce/OfferCheckout.php:893
 msgid "Offer"
 msgstr ""
 
@@ -1615,8 +1615,8 @@ msgstr ""
 #: src/Admin/Screens/OfferScreen.php:120
 #: src/Integrations/WooCommerce/OfferBanner.php:138
 #: src/Integrations/WooCommerce/OfferBanner.php:140
-#: src/Integrations/WooCommerce/OfferCheckout.php:278
-#: src/Integrations/WooCommerce/OfferCheckout.php:280
+#: src/Integrations/WooCommerce/OfferCheckout.php:263
+#: src/Integrations/WooCommerce/OfferCheckout.php:265
 #, php-format
 msgid "%s off"
 msgstr ""
@@ -3522,68 +3522,68 @@ msgctxt "countdown seconds"
 msgid "s"
 msgstr ""
 
-#. translators: %s: offer name
-#: src/Integrations/WooCommerce/OfferCheckout.php:263
+#. translators: 1: offer name, 2: number of years
+#: src/Integrations/WooCommerce/OfferCheckout.php:248
 #, php-format
-msgid "Your coupon saves you more than the %s on this licence, so the coupon is used instead. Offers and coupons do not combine."
+msgid "Over %2$d years your coupon costs you less than the %1$s on this licence, so the coupon is used instead. Offers and coupons do not combine."
 msgstr ""
 
 #. translators: 1: offer price per period, 2: schedule (every year)
-#: src/Integrations/WooCommerce/OfferCheckout.php:284
+#: src/Integrations/WooCommerce/OfferCheckout.php:269
 #, php-format
 msgid "Renews at %1$s %2$s."
 msgstr ""
 
-#: src/Integrations/WooCommerce/OfferCheckout.php:287
+#: src/Integrations/WooCommerce/OfferCheckout.php:272
 msgid "Nothing is charged for the trial; the offer price applies from the first payment after it."
 msgstr ""
 
 #. translators: 1: offer name, 2: product name
-#: src/Integrations/WooCommerce/OfferCheckout.php:314
+#: src/Integrations/WooCommerce/OfferCheckout.php:299
 #, php-format
 msgid "The %1$s has ended, so \"%2$s\" is now at its list price. Please check your cart before you pay."
 msgstr ""
 
-#: src/Integrations/WooCommerce/OfferCheckout.php:315
-#: src/Integrations/WooCommerce/OfferCheckout.php:598
-#: src/Integrations/WooCommerce/OfferCheckout.php:742
+#: src/Integrations/WooCommerce/OfferCheckout.php:300
+#: src/Integrations/WooCommerce/OfferCheckout.php:585
+#: src/Integrations/WooCommerce/OfferCheckout.php:729
 msgid "offer"
 msgstr ""
 
 #. translators: %s: offer name
-#: src/Integrations/WooCommerce/OfferCheckout.php:361
+#: src/Integrations/WooCommerce/OfferCheckout.php:346
 #, php-format
 msgid "The %s has just ended, so your cart is now at list price. Please check it and place your order again."
 msgstr ""
 
 #. translators: %s: offer name
-#: src/Integrations/WooCommerce/OfferCheckout.php:597
+#: src/Integrations/WooCommerce/OfferCheckout.php:584
 #, php-format
 msgid "The %s has ended, so this is now at its list price. Please check the price and order again."
 msgstr ""
 
 #. translators: 1: product name, 2: offer name
-#: src/Integrations/WooCommerce/OfferCheckout.php:740
+#: src/Integrations/WooCommerce/OfferCheckout.php:727
 #, php-format
 msgid "WPLM: \"%1$s\" was not sold at the %2$s: its total no longer matches the offer price (a coupon or a change on the order screen since checkout). It is issued at list price, and renews at list price."
 msgstr ""
 
 #. translators: %s: offer name
-#: src/Integrations/WooCommerce/OfferCheckout.php:823
-#: src/Integrations/WooCommerce/OfferCheckout.php:869
+#: src/Integrations/WooCommerce/OfferCheckout.php:810
+#: src/Integrations/WooCommerce/OfferCheckout.php:856
 #, php-format
 msgid "%s discount:"
 msgstr ""
 
-#: src/Integrations/WooCommerce/OfferCheckout.php:830
+#: src/Integrations/WooCommerce/OfferCheckout.php:817
 msgid "Discount:"
 msgstr ""
 
-#: src/Integrations/WooCommerce/OfferCheckout.php:834
+#: src/Integrations/WooCommerce/OfferCheckout.php:821
 msgid "List price:"
 msgstr ""
 
-#: src/Integrations/WooCommerce/OfferCheckout.php:941
+#: src/Integrations/WooCommerce/OfferCheckout.php:928
 msgid "An order's offer is recorded at checkout and cannot be changed."
 msgstr ""
 
@@ -4737,60 +4737,60 @@ msgstr ""
 msgid "API key revoked."
 msgstr ""
 
-#: src/Services/OfferService.php:337
-#: src/Services/OfferService.php:422
+#: src/Services/OfferService.php:395
+#: src/Services/OfferService.php:480
 msgid "That offer no longer exists."
 msgstr ""
 
-#: src/Services/OfferService.php:344
+#: src/Services/OfferService.php:402
 msgid "Give the offer a name (for example \"Ramazan Offer\"). Customers see it."
 msgstr ""
 
-#: src/Services/OfferService.php:349
+#: src/Services/OfferService.php:407
 msgid "Enter the start and the end as a date and a time."
 msgstr ""
 
-#: src/Services/OfferService.php:352
+#: src/Services/OfferService.php:410
 msgid "The offer must end after it starts."
 msgstr ""
 
-#: src/Services/OfferService.php:359
+#: src/Services/OfferService.php:417
 msgid "Customers have bought at this offer, so its start, discount and licence types cannot change. You can rename it, switch it off, or move its end (to end it early, set the end to now)."
 msgstr ""
 
-#: src/Services/OfferService.php:367
+#: src/Services/OfferService.php:425
 msgid "Choose a percentage or a fixed amount off."
 msgstr ""
 
-#: src/Services/OfferService.php:371
+#: src/Services/OfferService.php:429
 msgid "Enter how much the offer takes off: a number above 0."
 msgstr ""
 
-#: src/Services/OfferService.php:374
+#: src/Services/OfferService.php:432
 msgid "A percentage off must be below 100: an offer never makes a licence free."
 msgstr ""
 
-#: src/Services/OfferService.php:382
+#: src/Services/OfferService.php:440
 msgid "Choose the plans or licence types the offer covers, or \"Every plan\"."
 msgstr ""
 
 #. translators: 1: other offer's name, 2: its start, 3: its end
-#: src/Services/OfferService.php:392
+#: src/Services/OfferService.php:450
 #, php-format
 msgid "This offer overlaps \"%1$s\" (%2$s to %3$s) on the same licence types. Two offers never run on one licence type at the same time: change the dates or the licence types, or switch one off."
 msgstr ""
 
-#: src/Services/OfferService.php:402
-#: src/Services/OfferService.php:405
-#: src/Services/OfferService.php:433
+#: src/Services/OfferService.php:460
+#: src/Services/OfferService.php:463
+#: src/Services/OfferService.php:491
 msgid "The offer could not be saved. Try again."
 msgstr ""
 
-#: src/Services/OfferService.php:448
+#: src/Services/OfferService.php:506
 msgid "Customers have bought at this offer, so it cannot be deleted: their orders and renewals name it. End it instead."
 msgstr ""
 
-#: src/Services/OfferService.php:450
+#: src/Services/OfferService.php:508
 msgid "The offer could not be deleted. Try again."
 msgstr ""
 

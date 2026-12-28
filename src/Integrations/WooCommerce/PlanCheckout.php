@@ -1199,7 +1199,7 @@ class PlanCheckout {
 				'terms' => OfferCheckout::with_schedule( $this->offers()->best_for( $pkg ), $pkg ), // Null for an add-on plan's line.
 			);
 		}
-		// Each licence line at its offer price, unless a coupon saves more on it (they never combine).
+		// Each licence line at its offer price, unless a coupon costs the customer less over three years (they never combine).
 		$this->offer_checkout()->settle( $cart, $offer_lines );
 	}
 
