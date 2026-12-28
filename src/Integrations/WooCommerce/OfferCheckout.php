@@ -330,15 +330,19 @@ class OfferCheckout {
 			if ( function_exists( 'WC' ) && null !== WC()->cart ) {
 				WC()->cart->calculate_totals(); // The cart shows the price that applies now.
 			}
-			throw new \Exception(
-				esc_html(
-					sprintf(
-						/* translators: %s: offer name */
-						__( 'The %s has just ended, so your cart is now at list price. Please check it and place your order again.', 'wp-license-manager' ),
-						(string) $priced['name']
-					)
+			$message = esc_html(
+				sprintf(
+					/* translators: %s: offer name */
+					__( 'The %s has just ended, so your cart is now at list price. Please check it and place your order again.', 'wp-license-manager' ),
+					(string) $priced['name']
 				)
 			);
+			// The block checkout (Store API) shows a RouteException's message (a 409, like a cart error);
+			// the classic checkout shows any exception's. Both extend \Exception.
+			if ( class_exists( \Automattic\WooCommerce\StoreApi\Exceptions\RouteException::class ) ) {
+				throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException( 'wplm_offer_ended', $message, 409 ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- escaped above.
+			}
+			throw new \Exception( $message ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- escaped above.
 		}
 		self::record( $item, $terms, $order instanceof \WC_Order ? $order : null );
 	}

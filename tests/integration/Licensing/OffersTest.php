@@ -206,7 +206,6 @@ class OffersTest extends TestCase {
 		$order = wc_get_order( $order_id );
 		$order->set_customer_id( get_current_user_id() );
 		$order->save();
-		do_action( 'woocommerce_checkout_order_created', $order );
 		$order->update_status( 'on-hold' );
 		WC()->cart->empty_cart();
 		return wc_get_order( $order_id );
@@ -550,6 +549,80 @@ class OffersTest extends TestCase {
 		$this->assertEqualsWithDelta( 50000.0, (float) WC()->cart->get_total( 'edit' ), 0.001, 'The cart shows the price that applies now.' );
 	}
 
+	/** Check out through the Store API (the block checkout), as a bank transfer. */
+	private function store_api_checkout(): \WP_REST_Response {
+		update_option( 'woocommerce_bacs_settings', array( 'enabled' => 'yes' ) );
+		WC()->payment_gateways()->init();
+		add_filter( 'woocommerce_store_api_disable_nonce_check', '__return_true' );
+		$address = array(
+			'first_name' => 'Test',
+			'last_name'  => 'Buyer',
+			'address_1'  => '1 Main Road',
+			'city'       => 'Lahore',
+			'postcode'   => '54000',
+			'country'    => 'PK',
+			'state'      => 'PB',
+			'email'      => 'buyer' . get_current_user_id() . '@example.org',
+			'phone'      => '03000000000',
+		);
+		$request = new \WP_REST_Request( 'POST', '/wc/store/v1/checkout' );
+		$request->set_header( 'Content-Type', 'application/json' );
+		$request->set_body(
+			(string) wp_json_encode(
+				array(
+					'billing_address'  => $address,
+					'shipping_address' => $address,
+					'payment_method'   => 'bacs',
+				)
+			)
+		);
+		$response = rest_do_request( $request );
+		remove_filter( 'woocommerce_store_api_disable_nonce_check', '__return_true' );
+		return $response;
+	}
+
+	public function test_the_block_checkout_sells_at_the_offer_and_counts_it(): void {
+		$offer    = $this->offer();
+		$this->cart( 'Yearly' );
+		$response = $this->store_api_checkout();
+		$this->assertSame( 200, $response->get_status(), (string) wp_json_encode( $response->get_data() ) );
+		$order = wc_get_order( (int) $response->get_data()['order_id'] );
+		$this->assertEqualsWithDelta( 35000.0, (float) $order->get_total(), 0.001 );
+		$this->assertEqualsWithDelta( 15000.0, (float) $order->get_discount_total(), 0.001 );
+		$this->assertSame( (string) $offer->id, (string) $this->line( $order )->get_meta( OfferService::META_ID ) );
+		$this->assertNotSame( '', (string) $order->get_meta( OfferService::ORDER_META ) );
+		$this->make( OfferRepository::class )->flush();
+		$this->assertSame( 1, $this->make( OfferRepository::class )->find( $offer->id )->uses );
+		$this->assertEqualsWithDelta( 35000.0, $this->subscription( $this->complete( $order ) )->recurring_total, 0.001 );
+	}
+
+	public function test_the_block_checkout_after_the_end_is_refused_with_the_reason_and_the_cart_at_list(): void {
+		$this->offer();
+		$this->cart( 'Yearly' );
+		$this->now = self::T + DAY_IN_SECONDS;
+		$response  = $this->store_api_checkout();
+		$data      = (array) $response->get_data();
+		$this->assertSame( 409, $response->get_status(), 'A clean refusal, not a server error: ' . wp_json_encode( $data ) );
+		$this->assertStringContainsString( 'The Ramazan Offer has ended, so "Licensed product" is now at its list price.', (string) ( $data['message'] ?? '' ) );
+		$this->assertSame( array(), wc_get_orders( array( 'customer_id' => get_current_user_id(), 'return' => 'ids' ) ), 'No order was placed.' );
+		$this->assertEqualsWithDelta( 50000.0, (float) WC()->cart->get_total( 'edit' ), 0.001 );
+	}
+
+	public function test_an_offer_that_ends_while_the_block_checkout_makes_the_line_is_a_clean_409(): void {
+		$this->offer();
+		$this->cart( 'Yearly' );
+		$end  = self::T + DAY_IN_SECONDS;
+		$flip = function ( $item ) use ( $end ) {
+			$this->now = $end; // Ends after the Store API priced the cart, before the line is stamped.
+			return $item;
+		};
+		add_action( 'woocommerce_checkout_create_order_line_item', $flip, 5 );
+		$response = $this->store_api_checkout();
+		remove_action( 'woocommerce_checkout_create_order_line_item', $flip, 5 );
+		$this->assertSame( 409, $response->get_status(), (string) wp_json_encode( $response->get_data() ) );
+		$this->assertStringContainsString( 'The Ramazan Offer has just ended', (string) ( $response->get_data()['message'] ?? '' ) );
+	}
+
 	// ---------------------------------------------------------------------------------------------
 	// Coupons and agreed amounts
 	// ---------------------------------------------------------------------------------------------
@@ -825,6 +898,38 @@ class OffersTest extends TestCase {
 		$_GET = array();
 		$this->assertStringContainsString( 'its start, discount and licence types are locked', $form );
 		$this->assertStringContainsString( 'name="ends_at"', $form );
+
+		// A refused save (an overlap) brings the admin back to the form as they typed it.
+		$_POST    = array(
+			'_wpnonce'      => wp_create_nonce( \WPLM\Admin\Screens\OfferScreen::SAVE ),
+			'name'          => 'Clashing Offer',
+			'starts_at'     => $this->local( self::T ),
+			'ends_at'       => $this->local( self::T + HOUR_IN_SECONDS ),
+			'discount_type' => 'percent',
+			'amount'        => '15',
+			'all_plans'     => '1',
+			'active'        => '1',
+		);
+		$_REQUEST = $_POST;
+		add_filter( 'wp_redirect', static function () {
+			throw new \RuntimeException( 'redirected' );
+		} );
+		try {
+			$screen->handle_save();
+		} catch ( \RuntimeException $e ) {
+			$this->assertSame( 'redirected', $e->getMessage() );
+		}
+		remove_all_filters( 'wp_redirect' );
+		$_POST    = array();
+		$_REQUEST = array();
+		$_GET     = array( 'action' => 'add' );
+		ob_start();
+		$screen->render_page();
+		$again = (string) ob_get_clean();
+		$_GET  = array();
+		$this->assertStringContainsString( 'overlaps', $again, 'The refusal is shown.' );
+		$this->assertStringContainsString( 'value="Clashing Offer"', $again, 'And the form keeps what was typed.' );
+		$this->assertStringContainsString( 'value="15"', $again );
 	}
 
 	/** Package extras: two monthly modules on a recurring licence type. */

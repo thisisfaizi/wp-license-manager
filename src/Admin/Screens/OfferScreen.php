@@ -25,6 +25,9 @@ class OfferScreen {
 	public const SAVE   = 'wplm_save_offer';
 	public const ACTION = 'wplm_offer_action';
 
+	/** Transient prefix: the form as posted, refilled after a refused save. */
+	private const DRAFT = 'wplm_offer_draft_';
+
 	/** @var OfferService */
 	private OfferService $offers;
 
@@ -198,7 +201,7 @@ class OfferScreen {
 	private function render_form( ?Offer $offer ): void {
 		$used  = null !== $offer && $this->offers->used( $offer );
 		$o     = $offer ?? new Offer();
-		$draft = Flash::take( get_current_user_id() . 9000000 ); // The form as posted, after a refusal.
+		$draft = self::take_draft( get_current_user_id() ); // The form as posted, after a refusal.
 		$v     = static fn( string $key, $default ) => is_array( $draft ) && array_key_exists( $key, $draft ) ? $draft[ $key ] : $default;
 		$lock  = $used ? ' disabled' : '';
 
@@ -311,6 +314,18 @@ class OfferScreen {
 		printf( '<p><a href="%1$s">&larr; %2$s</a></p>', esc_url( admin_url( 'admin.php?page=wplm-offers' ) ), esc_html__( 'All offers', 'wp-license-manager' ) );
 	}
 
+	/**
+	 * Take (and forget) the form an admin posted before a refused save.
+	 *
+	 * @param int $user_id Admin.
+	 * @return array|null
+	 */
+	private static function take_draft( int $user_id ): ?array {
+		$draft = get_transient( self::DRAFT . $user_id );
+		delete_transient( self::DRAFT . $user_id );
+		return is_array( $draft ) ? $draft : null;
+	}
+
 	/** `admin_post_wplm_save_offer`. */
 	public function handle_save(): void {
 		check_admin_referer( self::SAVE );
@@ -328,7 +343,7 @@ class OfferScreen {
 					'message' => $result->get_error_message(),
 				)
 			);
-			Flash::set( $user + 9000000, $post );
+			set_transient( self::DRAFT . $user, $post, 300 );
 			$id = absint( $post['id'] ?? 0 );
 			wp_safe_redirect( admin_url( $id > 0 ? 'admin.php?page=wplm-offers&action=edit&id=' . $id : 'admin.php?page=wplm-offers&action=add' ) );
 			exit;

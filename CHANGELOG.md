@@ -52,7 +52,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
   the first payment after it.
 - **The end.** A cart made during the offer goes back to list price once it ends, even from a cached
   page: every cart is priced again on the server. A checkout started at the offer price is stopped
-  once with a notice, so the customer sees the new price before paying. An order placed during the
+  once with a notice, so the customer sees the new price before paying (classic checkout: a notice;
+  block checkout / Store API: a 409 with the same message). An order placed during the
   offer and paid later (a bank transfer) keeps the offer.
 - **Overlaps are refused at save**: two switched-on offers whose dates overlap may not cover the same
   licence type (an offer for every plan overlaps everything). Back-to-back offers are fine. Offers
