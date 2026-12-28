@@ -91,6 +91,9 @@ class PlanCheckout {
 	/** @var array<string, array> Per-request licences that cannot take the add-on, by user and plan. */
 	private array $blocked_cache = array();
 
+	/** @var array<int, array> Order item id => the offer terms its licence is being issued at. */
+	private array $offer_sold = array();
+
 	/**
 	 * @param PlanService         $plans
 	 * @param GeneratorService    $generators
@@ -244,16 +247,49 @@ class PlanCheckout {
 		if ( null !== $plan->profile ) {
 			$offers = array();
 			$prices = array();
+			$sales  = array();
 			foreach ( $packages as $pkg ) {
 				$prices[ (int) $pkg->id ] = $this->first_payment_amount( $pkg );
-				$ctx                      = $this->extras()->context_for_package( $plan, $pkg );
-				$found                    = null !== $ctx ? $this->extras()->offers( $ctx ) : array();
+				$sale                     = $this->sale_for_form( $pkg );
+				if ( null !== $sale ) {
+					$sales[ (int) $pkg->id ] = $sale;
+				}
+				$ctx   = $this->extras()->context_for_package( $plan, $pkg );
+				$found = null !== $ctx ? $this->extras()->offers( $ctx ) : array();
 				if ( array() !== $found ) {
 					$offers[ (int) $pkg->id ] = $found;
 				}
 			}
-			$this->render_extras_form( $plan, PackageExtrasService::FLOW_NEW, $offers, array(), $prices, (int) reset( $packages )->id );
+			$this->render_extras_form( $plan, PackageExtrasService::FLOW_NEW, $offers, array(), $prices, (int) reset( $packages )->id, array(), $sales );
 		}
+	}
+
+	/**
+	 * The offer a licence type sells at now, for the extras form (`sale_by_package`), or null: its id,
+	 * name, type (percent|fixed), amount, whether add-ons are included, its end (Unix time), and the
+	 * licence type's list and offer price. A form prices add-ons with the same rule as
+	 * {@see OfferService::terms()}; the cart prices them on the server whatever it shows.
+	 *
+	 * @param Package $pkg The licence type.
+	 * @return array|null
+	 */
+	private function sale_for_form( Package $pkg ): ?array {
+		$terms = $this->offers()->best_for( $pkg );
+		// A fixed amount larger than the licence type alone may still apply once add-ons are chosen.
+		$offer = null !== $terms ? $this->offers()->repository()->find( (int) $terms['offer_id'] ) : $this->offers()->covering( $pkg );
+		if ( null === $offer ) {
+			return null;
+		}
+		return array(
+			'id'             => $offer->id,
+			'name'           => $offer->name,
+			'type'           => $offer->discount_type,
+			'amount'         => $offer->amount,
+			'include_extras' => $offer->include_extras,
+			'ends_at'        => $offer->ends_ts(),
+			'list'           => (float) $pkg->price,
+			'price'          => null !== $terms ? (float) $terms['licence'] : (float) $pkg->price,
+		);
 	}
 
 	/**
@@ -271,7 +307,7 @@ class PlanCheckout {
 	 *                                         extras are forced to (its add-ons subscription's), or null.
 	 * @return void
 	 */
-	private function render_extras_form( Plan $plan, string $flow, array $by_package, array $by_license, array $base_prices, int $selected, array $cycles = array() ): void {
+	private function render_extras_form( Plan $plan, string $flow, array $by_package, array $by_license, array $base_prices, int $selected, array $cycles = array(), array $sales = array() ): void {
 		$data = array(
 			'plan'              => $plan,
 			'flow'              => $flow,
@@ -280,6 +316,7 @@ class PlanCheckout {
 			'base_prices'       => $base_prices,
 			'currency'          => PackageExtrasService::currency(),
 			'cycle_by_license'  => $cycles,
+			'sale_by_package'   => $sales,
 		);
 		if ( has_action( 'wplm_package_extras_form' ) ) {
 			/**
@@ -287,8 +324,10 @@ class PlanCheckout {
 			 * `wplm_extras[<offer id>] = <quantity>`; prices are rebuilt on the server whatever it posts.
 			 *
 			 * @param array $data plan, flow (new|existing), offers_by_package, offers_by_license,
-			 *                    base_prices (package id => first payment), currency, cycle_by_license
-			 *                    (licence id => forced 'month'|'year', or null: the customer chooses).
+			 *                    base_prices (package id => first payment at list price), currency,
+			 *                    cycle_by_license (licence id => forced 'month'|'year', or null: the
+			 *                    customer chooses), sale_by_package (1.5.0: package id => the offer it
+			 *                    sells at now: id, name, type, amount, include_extras, ends_at, list, price).
 			 *                    On a lifetime licence or licence type an offer may carry `recurring`
 			 *                    (month/year prices, unit_price null): its cycle posts as
 			 *                    `wplm_extras_cycle` (month|year).
@@ -644,6 +683,12 @@ class PlanCheckout {
 	 */
 	private function price_label( Package $pkg, bool $addon = false ): string {
 		$price = function_exists( 'wc_price' ) ? wc_price( $pkg->price ) : number_format_i18n( $pkg->price, 2 );
+		$offer = $addon ? null : $this->offers()->best_for( $pkg );
+		if ( null !== $offer && function_exists( 'wc_format_sale_price' ) ) {
+			// During an offer: the list price struck through, the offer price, and the offer's name.
+			$price = wc_format_sale_price( $pkg->price, $offer['licence'] )
+				. ' <small class="wplm-offer-tag">' . esc_html( $offer['name'] ) . '</small>';
+		}
 
 		if ( $addon ) {
 			if ( $pkg->is_recurring() ) {
@@ -718,6 +763,15 @@ class PlanCheckout {
 
 		$min   = min( array_map( static fn( Package $p ) => (float) $p->price, $packages ) );
 		$price = function_exists( 'wc_price' ) ? wc_price( $min ) : (string) $min;
+		// During an offer: "From" the lowest offer price, beside the lowest list price struck through.
+		$low = $min;
+		foreach ( $packages as $p ) {
+			$offer = $this->offers()->best_for( $p );
+			$low   = min( $low, null !== $offer ? (float) $offer['licence'] : (float) $p->price );
+		}
+		if ( $low < $min && function_exists( 'wc_format_sale_price' ) ) {
+			$price = wc_format_sale_price( $min, $low );
+		}
 
 		return '<span class="wplm-from-price">' . esc_html__( 'From', 'wp-license-manager' ) . ' ' . $price . '</span>';
 	}
@@ -812,6 +866,16 @@ class PlanCheckout {
 			$this->addons = \WPLM\Plugin::get_instance()->container()->make( AddonService::class );
 		}
 		return $this->addons;
+	}
+
+	/** Offers (lazily, so older constructors keep working). */
+	private function offers(): \WPLM\Services\OfferService {
+		return \WPLM\Plugin::get_instance()->container()->make( \WPLM\Services\OfferService::class );
+	}
+
+	/** Offers in the cart and on orders: one instance, the one whose hooks are registered. */
+	private function offer_checkout(): OfferCheckout {
+		return \WPLM\Plugin::get_instance()->container()->make( OfferCheckout::class );
 	}
 
 	/** The package extras service (lazily, so older constructors keep working). */
@@ -1091,6 +1155,7 @@ class PlanCheckout {
 			return;
 		}
 
+		$offer_lines = array(); // Licence lines, at list price, with the offer they may sell at (OfferCheckout).
 		foreach ( $cart->get_cart() as $cart_key => $cart_item ) {
 			if ( isset( $cart_item['wplm_dynamic_spec'] ) && ! empty( $cart_item['data'] ) ) {
 				// One configuration is one licence: never more than one of it on a line.
@@ -1111,6 +1176,12 @@ class PlanCheckout {
 				$built = $this->extras_for_cart_item( $cart_item );
 				if ( ! is_wp_error( $built ) ) {
 					$cart_item['data']->set_price( $built['price'] );
+					$offer_lines[ $cart_key ] = array(
+						'list'  => (float) $built['price'],
+						'terms' => null !== $built['package']
+							? OfferCheckout::with_schedule( $this->offers()->best_for( $built['package'], array_map( static fn( array $i ): float => (float) $i['amount'], $built['items'] ) ), $built['package'] )
+							: null, // Add-ons for a licence the customer already has: list price.
+					);
 				}
 				continue; // An invalid one is refused by check_cart_extras() before checkout.
 			}
@@ -1121,8 +1192,15 @@ class PlanCheckout {
 			if ( null === $pkg ) {
 				continue;
 			}
-			$cart_item['data']->set_price( $this->first_payment_amount( $pkg ) );
+			$list = $this->first_payment_amount( $pkg );
+			$cart_item['data']->set_price( $list );
+			$offer_lines[ $cart_key ] = array(
+				'list'  => $list,
+				'terms' => OfferCheckout::with_schedule( $this->offers()->best_for( $pkg ), $pkg ), // Null for an add-on plan's line.
+			);
 		}
+		// Each licence line at its offer price, unless a coupon costs the customer less over three years (they never combine).
+		$this->offer_checkout()->settle( $cart, $offer_lines );
 	}
 
 	/**
@@ -1869,6 +1947,8 @@ class PlanCheckout {
 			}
 		}
 
+		$this->note_offers( $order );
+
 		// Mark done only when every package line was issued, so a failure stays retryable
 		// instead of silently leaving a paying customer without a licence (audit F10).
 		if ( 0 === $failed ) {
@@ -2342,7 +2422,12 @@ class PlanCheckout {
 									'package_id'    => $pkg->id,
 									'order_item_id' => $item->get_id(),
 								),
-								null !== $dynamic_spec ? array( 'dynamic_spec' => $dynamic_spec ) : array()
+								null !== $dynamic_spec ? array( 'dynamic_spec' => $dynamic_spec ) : array(),
+								isset( $this->offer_sold[ (int) $item->get_id() ] ) ? array(
+									'offer_id'   => (int) $this->offer_sold[ (int) $item->get_id() ]['offer_id'],
+									'offer_name' => (string) $this->offer_sold[ (int) $item->get_id() ]['name'],
+									'list_total' => (float) $this->offer_sold[ (int) $item->get_id() ]['licence_list'],
+								) : array()
 							),
 						),
 					),
@@ -2418,12 +2503,71 @@ class PlanCheckout {
 	private function sold_at_agreed_amount( \WC_Order $order, $item, Package $pkg ): Package {
 		$shares = AgreedAmount::verified_shares( $order, $item, $this );
 		if ( null === $shares ) {
-			return $pkg;
+			// No agreed amount: the offer the line was sold at, if any (OfferCheckout). The sign-up fee
+			// was charged in full, and the subscription records it.
+			$terms = OfferCheckout::sold_terms( $order, $item );
+			if ( null === $terms ) {
+				return $pkg;
+			}
+			$sold                                      = clone $pkg;
+			$sold->price                               = $terms['licence'];
+			$this->offer_sold[ (int) $item->get_id() ] = $terms;
+			return $sold;
 		}
 		$sold             = clone $pkg;
 		$sold->price      = $shares['licence'];
 		$sold->signup_fee = 0.0;
 		return $sold;
+	}
+
+	/**
+	 * Note, on the order and on each subscription a line opened, the offer its licence was issued at
+	 * (once per subscription): the subscription renews at the offer price.
+	 *
+	 * @param \WC_Order $order The order being fulfilled.
+	 * @return void
+	 */
+	private function note_offers( \WC_Order $order ): void {
+		foreach ( $order->get_items() as $item_id => $item ) {
+			$terms = $this->offer_sold[ (int) $item_id ] ?? null;
+			if ( null === $terms || ! $item instanceof \WC_Order_Item_Product ) {
+				continue;
+			}
+			$noted = array_map( 'intval', (array) json_decode( (string) $item->get_meta( '_wplm_offer_noted' ), true ) );
+			$subs  = array_filter( array( (int) $item->get_meta( '_wplm_subscription_id' ), (int) $item->get_meta( '_wplm_addons_subscription_id' ) ) );
+			$cur   = $order->get_currency();
+			$money = static fn( float $v ): string => AgreedAmount::money( $v, $cur );
+			if ( array() === $noted ) {
+				$order->add_order_note(
+					sprintf(
+						/* translators: 1: product name, 2: offer name, 3: offer price, 4: list price */
+						__( 'WPLM: "%1$s" was issued at the %2$s price: %3$s (list %4$s). A monthly or yearly licence renews at it.', 'wp-license-manager' ),
+						$item->get_name(),
+						(string) $terms['name'],
+						$money( (float) $terms['offer_period'] ),
+						$money( (float) $terms['list_period'] )
+					)
+				);
+			}
+			foreach ( $subs as $sub_id ) {
+				if ( in_array( $sub_id, $noted, true ) ) {
+					continue;
+				}
+				$this->subscriptions->add_note(
+					$sub_id,
+					sprintf(
+						/* translators: 1: offer name, 2: offer id, 3: order number */
+						__( 'Sold at the %1$s (offer #%2$d) on order #%3$s: it renews at the offer price.', 'wp-license-manager' ),
+						(string) $terms['name'],
+						(int) $terms['offer_id'],
+						$order->get_order_number()
+					)
+				);
+				$noted[] = $sub_id;
+			}
+			$item->update_meta_data( '_wplm_offer_noted', wp_json_encode( array_values( $noted ) ) );
+			$item->save_meta_data();
+		}
 	}
 
 	/**
@@ -2439,7 +2583,16 @@ class PlanCheckout {
 	private function extras_at_agreed_amount( \WC_Order $order, $item, string $json ): string {
 		$shares = AgreedAmount::verified_shares( $order, $item, $this );
 		if ( null === $shares ) {
-			return $json;
+			// No agreed amount: each add-on at the offer price the line was sold at, if any.
+			$terms = OfferCheckout::sold_terms( $order, $item );
+			if ( null === $terms ) {
+				return $json;
+			}
+			$shares                                    = array(
+				'licence' => $terms['licence'],
+				'extras'  => $terms['extras'],
+			);
+			$this->offer_sold[ (int) $item->get_id() ] = $terms;
 		}
 		$snapshot = json_decode( $json, true );
 		if ( ! is_array( $snapshot ) || ! is_array( $snapshot['items'] ?? null ) || count( $snapshot['items'] ) !== count( $shares['extras'] ) ) {

@@ -16,6 +16,7 @@ use WPLM\Rest\Controllers\ApiKeysController;
 use WPLM\Rest\Controllers\GeneratorsController;
 use WPLM\Rest\Controllers\LicensesController;
 use WPLM\Rest\Controllers\MachinesController;
+use WPLM\Rest\Controllers\OffersController;
 use WPLM\Rest\Controllers\ReleasesController;
 use WPLM\Rest\Controllers\SubscriptionsController;
 use WPLM\Rest\Controllers\ValidationController;
@@ -102,5 +103,6 @@ class RestServer {
 		( new ApiKeysController( $this->container ) )->register();
 		( new WebhooksController( $this->container ) )->register();
 		( new AnalyticsController( $this->container ) )->register();
+		( new OffersController( $this->container ) )->register();
 	}
 }

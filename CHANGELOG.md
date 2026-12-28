@@ -6,6 +6,100 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
 
 ---
 
+## [1.5.0] - 2026-12-28
+
+### Added
+- **Offers** (License Manager → Offers, administrators only). A named offer with a start and an end
+  (entered in the site's time zone, stored in UTC; the start is inclusive, the end exclusive) takes a
+  percentage (below 100) or a fixed amount off the plans or single licence types it covers, and
+  optionally off the add-ons bought with the licence. It applies automatically during its dates, with
+  no coupon code. Add, Edit, End now, and Delete for an offer nobody bought at. Once customers have
+  bought at an offer, its start, discount and licence types are locked: it can be renamed, switched
+  off, or have its end moved.
+- **The price.** The product page and the cart show the list price struck through next to the offer
+  price. Each part (licence, each add-on) is cut by the percentage and rounded to the store's
+  decimals; a fixed amount is spread over the parts by list price, the rounding remainder on the
+  licence type. An offer that would make a priced part free does not apply to it.
+- **Renewals keep the offer price.** The order line's subtotal is the list price and its total the
+  offer price. The subscription's `recurring_total` and each item's line total are the offer price per
+  period, so every renewal invoice and card charge bills it, long after the offer ends. A lifetime
+  licence gets it once. The order records the offer (`_wplm_offers`, and per line `_wplm_offer_id`
+  and the signed-off terms); the subscription item records `offer_id`, `offer_name` and
+  `list_total`, and the subscription and order get a note.
+- **Invoice and email totals** read "List price", then "<Offer name> discount: −X", then the total.
+  A coupon's part, when there is one, keeps its own "Discount" row.
+- **Offer banner**: on the product page of a covered plan, and anywhere with `[wplm_offer_banner]`
+  (`plan="ID"` / `package="ID"`). It shows the offer's name, what it takes off and a countdown run in
+  the browser from the end time the server printed, then hides itself at the end. The HTML is the same
+  for every visitor, so it is safe behind a page cache. Accessible: an `<aside>` named after the
+  offer, a static "Ends <date>" for screen readers, a countdown hidden from them, and a once-a-minute
+  countdown with `prefers-reduced-motion`. Filters `wplm_offer_banner_args` and
+  `wplm_offer_banner_html` let an add-on reword or restyle it.
+- The product form's data gains `sale_by_package` (offer id, name, type, amount, add-ons included,
+  end time, list and offer first payment), for storefront scripts that show their own prices.
+- **Public offer routes** for a storefront on another site (read-only, no key needed; they show only
+  what product pages show): `GET /wp-json/wplm/v1/offers` lists the live offers (name, label, type,
+  amount, add-ons included, start and end as Unix time) with every active licence type each sells at
+  (its plan's name and profile) and its list and offer prices; `GET /wp-json/wplm/v1/offers/quote?package_id=&extras[id]=qty&cycle=`
+  prices one choice exactly as the cart does. `Cache-Control: public, max-age` is never longer than
+  5 minutes nor past the next start or end of an offer. Browsers on other sites can read them
+  (WordPress's REST CORS headers).
+- **Orders placed over the WooCommerce REST API follow the same rules** (a site that sells through
+  this shop with `POST /wc/v3/orders`): a licence line (`_wplm_package_id`, with its `_wplm_extras`
+  snapshot if any) sent at its list price, or at the offer price, is sold at the offer that applies
+  now and recorded like a checkout line, so it renews at the offer price. A line at any other price is
+  left as sent. With coupons, the same rule as the cart decides per line (below) and they never
+  combine. A line may carry `_wplm_offer_seen` (the offer id the customer was shown): if that offer
+  is over (ended, switched off or deleted), the order is refused with 409 `wplm_offer_ended` and nothing
+  is created. An offer still on that does not price the line (another licence type, or a price it
+  cannot cut) refuses nothing: the line sells at whatever applies now.
+- Filter `wplm_offers_now` (the time offers are judged at; for tests).
+- The translation template (`languages/wp-license-manager.pot`) is regenerated with every string.
+
+### Rules
+- **Coupons do not stack with an offer: per line, the one that costs the customer less over three
+  years wins** (owner decision 2026-12-28; `OfferService::COMPARE_YEARS`, filter
+  `wplm_offer_compare_years`). The offer's total is today's payment at the offer (the sign-up fee in
+  full) plus every later payment at the offer price, since renewals keep it. The coupon's total is
+  today's payment less the coupon, plus every later payment at list, because renewals bill without
+  coupons, so a WooCommerce coupon is once-only. Payments counted: monthly 36, yearly 3, lifetime 1; a
+  trial moves the first paid period to its end. The offer wins a tie. So a once-only 50% coupon loses
+  to a 30% yearly offer (125,000 against 105,000), a coupon on a trial's sign-up fee does not beat the
+  offer, and on a lifetime licence the bigger saving wins. One helper decides for the cart and REST
+  orders (`OfferService::offer_beats_coupon()`). A line where the coupon won is sold at list less the
+  coupon and renews at list; the cart says why. Before WooCommerce 8.8, which cannot skip a coupon per
+  line, a coupon always wins.
+- **Renewals keep the offer price for the life of the subscription**, long after the offer ends (owner
+  decision 2026-12-28; pinned by a test 400 days on).
+- **An agreed amount overrides the offer** (the subscription bills the agreed amount). Clearing the
+  agreed amount goes back to the offer price the order was placed at.
+- **The sign-up fee is charged in full.** The offer comes off the licence price only, so a 1.4.1
+  agreed-amount change on such an order still weighs the line correctly.
+- **A free trial** charges nothing for the trial (and shows no discount); the offer price applies from
+  the first payment after it.
+- **The end.** A cart made during the offer goes back to list price once it ends, even from a cached
+  page: every cart is priced again on the server. A checkout started at the offer price is stopped
+  once with a notice, so the customer sees the new price before paying (classic checkout: a notice;
+  block checkout / Store API: a 409 with the same message). An order placed during the
+  offer and paid later (a bank transfer) keeps the offer.
+- **Overlaps are refused at save**: two switched-on offers whose dates overlap may not cover the same
+  licence type (an offer for every plan overlaps everything). Back-to-back offers are fine. Offers
+  written around that check resolve deterministically: the lower price, then the one ending first.
+- Not covered: add-on plans (add-ons for a licence the customer already has) and plans built at
+  purchase are sold at their own prices.
+- An order line whose total was changed by hand after checkout is issued at list price, with a note.
+- The REST API cannot change an order's offer records.
+
+### Database
+- New table `wplm_offers`; `WPLM_DB_VERSION` 1.5.0. The upgrade runs on the next request. Until it
+  has, no offer applies.
+
+### Known issues
+- Unchanged from 1.4.1: three HPOS order-storage tests fail in the local test environment
+  (`PackageExtrasTest` ×2, `RenewalRollbackTest` ×1, "get_customer_id() on bool").
+
+---
+
 ## [1.4.1] - 2026-12-27
 
 ### Added

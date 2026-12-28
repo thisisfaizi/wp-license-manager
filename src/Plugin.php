@@ -161,6 +161,23 @@ final class Plugin {
 			fn( $c ) => new Repositories\EntitlementRepository()
 		);
 
+		// Offers (1.5.0): dated price cuts, applied automatically.
+		$this->container->bind(
+			Repositories\OfferRepository::class,
+			fn( $c ) => new Repositories\OfferRepository()
+		);
+		$this->container->bind(
+			Services\OfferService::class,
+			fn( $c ) => new Services\OfferService(
+				$c->make( Repositories\OfferRepository::class ),
+				$c->make( Services\PlanService::class )
+			)
+		);
+		$this->container->bind(
+			Integrations\WooCommerce\OfferCheckout::class,
+			fn( $c ) => new Integrations\WooCommerce\OfferCheckout( $c->make( Services\OfferService::class ) )
+		);
+
 		// Licence profiles and entitlements.
 		$this->container->bind(
 			Licensing\ProfileRegistry::class,
@@ -555,6 +572,11 @@ final class Plugin {
 			$this->container->make( Services\AddonService::class )
 		);
 		$plan_checkout->register();
+
+		// Offers: the offer price in the cart, the coupon rule, the order's record and its discount row;
+		// the banner and its countdown on product pages and in [wplm_offer_banner].
+		$this->container->make( Integrations\WooCommerce\OfferCheckout::class )->register();
+		( new Integrations\WooCommerce\OfferBanner( $this->container->make( Services\OfferService::class ) ) )->register();
 
 		// "Agreed amount" per plan line and "Amount received" on the order screen.
 		( new Integrations\WooCommerce\AgreedAmount( $plan_checkout, $this->container->make( Repositories\SubscriptionRepository::class ) ) )->register();

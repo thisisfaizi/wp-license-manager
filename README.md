@@ -43,10 +43,10 @@ WPLM is in **active development**. It is not on WordPress.org yet: install it fr
 
 | Area | Where it stands |
 |---|---|
-| Plugin | **1.4.1**: change the agreed amount of an order whose licences are already issued (order total and future renewals; nothing issued again). 1.4.0: agreed amount for an order's licences and add-ons (spread over licences and add-ons by list price, renewals follow) and amount received on the order screen; Show / Copy for licence keys. Full history in [CHANGELOG.md](CHANGELOG.md). |
+| Plugin | **1.5.0**: dated offers (percent or fixed off chosen plans or licence types, applied automatically with no coupon; renewals keep the offer price; banner with countdown). 1.4.1: change the agreed amount of an order whose licences are already issued (order total and future renewals; nothing issued again). 1.4.0: agreed amount for an order's licences and add-ons (spread over licences and add-ons by list price, renewals follow) and amount received on the order screen; Show / Copy for licence keys. Full history in [CHANGELOG.md](CHANGELOG.md). |
 | Compatibility | PHP 8.0+, WordPress 5.8+ (tested up to 6.5), WooCommerce 6.0+ (tested up to 9.0) |
 | Releases | [Latest release](https://github.com/thisisfaizi/wp-license-manager/releases/latest) on GitHub, with an installable plugin ZIP (see [Installation](#-installation)). |
-| Tests | 31 integration test classes that run against a real WordPress, WooCommerce and MySQL ([tests/README.md](tests/README.md)) |
+| Tests | 32 integration test classes that run against a real WordPress, WooCommerce and MySQL ([tests/README.md](tests/README.md)) |
 | CI | Not set up yet. Lint and tests run locally before each merge. |
 | Client SDKs | Dart, Python, PHP and JavaScript at **0.2.0** on GitHub. Not published to pub.dev, PyPI, Packagist or npm yet. |
 
@@ -101,6 +101,7 @@ WPLM is in **active development**. It is not on WordPress.org yet: install it fr
 - Product panel: assign a license plan to any WooCommerce product
 - Licenses issued when an order is completed, key emailed with the order
 - Plans built at purchase, with package extras on the product page
+- Dated offers (License Manager → Offers): list price struck through, offer banner with countdown, offer price kept on renewals; public read-only `wplm/v1/offers` and `offers/quote` routes for another site's pricing page, and the same rules for orders created over the WooCommerce REST API
 - My Account → Subscriptions and Licenses portals
 - Self-service renewal: one click → checkout → expiry extended
 - Subscription emails (created / renewed / payment failed / cancelled)

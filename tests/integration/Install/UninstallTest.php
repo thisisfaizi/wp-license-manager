@@ -55,7 +55,7 @@ class UninstallTest extends TestCase {
 		$listed  = Tables::NAMES;
 		sort( $created );
 		sort( $listed );
-		$this->assertCount( 18, $created );
+		$this->assertCount( 19, $created );
 		$this->assertSame( $created, $listed );
 	}
 

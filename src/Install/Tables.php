@@ -18,6 +18,7 @@ final class Tables {
 
 	/** Table names without `{$wpdb->prefix}wplm_`, children before parents. */
 	public const NAMES = array(
+		'offers',
 		'entitlements',
 		'packages',
 		'plans',
