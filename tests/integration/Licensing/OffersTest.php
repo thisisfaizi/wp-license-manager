@@ -958,6 +958,7 @@ class OffersTest extends TestCase {
 		$this->assertSame( 35000.0, $byname['Yearly']['offer_first'] );
 		$this->assertSame( 'year', $byname['Yearly']['billing'] );
 		$this->assertSame( 'lifetime', $byname['Lifetime']['billing'] );
+		$this->assertSame( 'acme-office', $byname['Lifetime']['plan_profile'] );
 		$this->assertSame( 5500.0, $byname['Yearly with fee']['offer_first'], 'Fee in full + 3,500.' );
 		$this->assertSame( 'public, max-age=300', $res->get_headers()['Cache-Control'] );
 

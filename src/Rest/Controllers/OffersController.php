@@ -105,6 +105,7 @@ class OffersController extends BaseController {
 						'package_name' => (string) $pkg->name,
 						'plan_id'      => (int) $plan->id,
 						'plan_name'    => (string) $plan->name,
+						'plan_profile' => (string) $plan->profile,
 						'billing'      => self::billing( $pkg ),
 						'signup_fee'   => (float) $terms['fee'],
 						'trial'        => (bool) $terms['trial'],

@@ -40,7 +40,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
 - **Public offer routes** for a storefront on another site (read-only, no key needed; they show only
   what product pages show): `GET /wp-json/wplm/v1/offers` lists the live offers (name, label, type,
   amount, add-ons included, start and end as Unix time) with every active licence type each sells at
-  and its list and offer prices; `GET /wp-json/wplm/v1/offers/quote?package_id=&extras[id]=qty&cycle=`
+  (its plan's name and profile) and its list and offer prices; `GET /wp-json/wplm/v1/offers/quote?package_id=&extras[id]=qty&cycle=`
   prices one choice exactly as the cart does. `Cache-Control: public, max-age` is never longer than
   5 minutes nor past the next start or end of an offer. Browsers on other sites can read them
   (WordPress's REST CORS headers).
