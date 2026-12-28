@@ -298,12 +298,24 @@ class AgreedAmount {
 	 * @return bool
 	 */
 	private static function changes_own_meta( int $order_id, $data ): bool {
+		return self::changes_meta( $order_id, $data, array_merge( self::ITEM_KEYS, self::ORDER_KEYS ) );
+	}
+
+	/**
+	 * Whether REST order data sets one of `$own` meta keys (on the order or a line) to anything but its
+	 * stored value, or renames a row to or from one of them. Shared with offers ({@see OfferCheckout}).
+	 *
+	 * @param int      $order_id The order (0: a new order).
+	 * @param mixed    $data     Its request data.
+	 * @param string[] $own      The protected keys.
+	 * @return bool
+	 */
+	public static function changes_meta( int $order_id, $data, array $own ): bool {
 		if ( ! is_array( $data ) ) {
 			return false;
 		}
 		$order   = $order_id > 0 ? wc_get_order( $order_id ) : null;
 		$order   = $order instanceof \WC_Order ? $order : null;
-		$own     = array_merge( self::ITEM_KEYS, self::ORDER_KEYS );
 		$differs = static function ( $meta, $holder ) use ( $own ): bool {
 			if ( ! is_array( $meta ) ) {
 				return false;
@@ -2030,18 +2042,23 @@ class AgreedAmount {
 	private function clear( \WC_Order $order, array $fixed ): void {
 		$cur   = $order->get_currency();
 		$freed = 0.0;
+		$sold  = false; // A line goes back to the offer price it was sold at, not its list price.
 		foreach ( $order->get_items() as $item ) {
 			if ( ! $item instanceof \WC_Order_Item_Product || self::issued( $item ) || '' === (string) $item->get_meta( self::AMOUNT_META ) ) {
 				continue;
 			}
 			$list   = (float) $item->get_meta( self::LIST_META );
-			$freed += $list;
+			$offer  = json_decode( (string) $item->get_meta( \WPLM\Services\OfferService::META_TERMS ), true );
+			$back   = is_array( $offer ) && is_numeric( $offer['offer_first'] ?? null ) ? (float) $offer['offer_first'] : $list;
+			$sold   = $sold || $back !== $list;
+			$freed += $back;
 			$ex     = self::ex_tax( $list, $item );
 			foreach ( self::ITEM_KEYS as $key ) {
 				$item->delete_meta_data( $key );
 			}
 			$item->set_subtotal( (string) $ex );
-			$item->set_total( (string) $ex );
+			// Sold at an offer at checkout: back to the offer price, which the order was placed at.
+			$item->set_total( (string) self::ex_tax( $back, $item ) );
 			$item->save();
 		}
 		if ( array() === $fixed['lines'] ) {
@@ -2063,8 +2080,11 @@ class AgreedAmount {
 		$order->calculate_totals( wc_tax_enabled() );
 		$order->add_order_note(
 			array() === $fixed['lines']
-				/* translators: %s: list total */
-				? sprintf( __( 'WPLM: agreed amount removed: back to list price %s.', 'wp-license-manager' ), self::money( $freed, $cur ) )
+				? ( $sold
+					/* translators: %s: total at the checkout prices */
+					? sprintf( __( 'WPLM: agreed amount removed: back to the prices of checkout (offer price where the line was sold at an offer) %s.', 'wp-license-manager' ), self::money( $freed, $cur ) )
+					/* translators: %s: list total */
+					: sprintf( __( 'WPLM: agreed amount removed: back to list price %s.', 'wp-license-manager' ), self::money( $freed, $cur ) ) )
 				/* translators: 1: list total of the lines cleared, 2: the issued licences' shares */
 				: sprintf( __( 'WPLM: agreed amount removed from the licences not yet issued (back to list price %1$s); those already issued keep their shares (%2$s).', 'wp-license-manager' ), self::money( $freed, $cur ), self::money( $fixed['amount'], $cur ) )
 		);

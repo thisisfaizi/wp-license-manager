@@ -195,7 +195,7 @@ class SchemaUpgradeTest extends TestCase {
 		Plugin::get_instance()->maybe_upgrade_db();
 
 		$this->assertSame( '', $wpdb->last_error );
-		$this->assertSame( '1.3.0', get_option( 'wplm_db_version' ) );
+		$this->assertSame( WPLM_DB_VERSION, get_option( 'wplm_db_version' ) );
 		$this->assertTrue( $this->has_column( 'subscriptions', 'addons_license_id' ) );
 		$this->assertNotEmpty( $wpdb->get_results( "SHOW INDEX FROM {$p}subscriptions WHERE Key_name = 'addons_license_id'" ) );
 		$sub = $this->make( \WPLM\Repositories\SubscriptionRepository::class )->find_by_id( $sub_id );
@@ -259,5 +259,31 @@ class SchemaUpgradeTest extends TestCase {
 		$this->assertTrue( $sub->is_addons_only() );
 
 		$wpdb->delete( $p . 'subscriptions', array( 'id' => $sub->id ) );
+	}
+
+	/**
+	 * A 1.4.x database gains the offers table (1.5.0). Until the upgrade has run, no offer applies and
+	 * reading offers raises no database error.
+	 */
+	public function test_a_1_4_database_gains_the_offers_table(): void {
+		global $wpdb;
+		$p = $wpdb->prefix . 'wplm_';
+		$wpdb->query( "DROP TABLE IF EXISTS {$p}offers" );
+		update_option( 'wplm_db_version', '1.3.0' );
+		$wpdb->query( 'COMMIT' );
+		$this->assertFalse( $this->has_table( 'offers' ), 'Precondition: the downgrade took.' );
+
+		$repo = new \WPLM\Repositories\OfferRepository();
+		$this->assertSame( array(), $repo->all(), 'No table yet: no offers, no error.' );
+		$this->assertSame( '', $wpdb->last_error );
+
+		Plugin::get_instance()->maybe_upgrade_db();
+
+		$this->assertSame( '', $wpdb->last_error );
+		$this->assertTrue( $this->has_table( 'offers' ) );
+		$this->assertSame( WPLM_DB_VERSION, get_option( 'wplm_db_version' ) );
+		foreach ( array( 'name', 'starts_at', 'ends_at', 'discount_type', 'amount', 'targets', 'include_extras', 'active', 'uses' ) as $col ) {
+			$this->assertTrue( $this->has_column( 'offers', $col ), $col );
+		}
 	}
 }

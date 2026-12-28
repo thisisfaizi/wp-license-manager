@@ -4,7 +4,7 @@ Tags: licensing, license key, woocommerce, software licensing, subscriptions
 Requires at least: 5.8
 Tested up to: 6.5
 Requires PHP: 8.0
-Stable tag: 1.4.1
+Stable tag: 1.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -103,6 +103,12 @@ The signing private key, encryption key, and HMAC secrets are stored as non-auto
 
 == Changelog ==
 
+= 1.5.0 =
+* New: Offers (License Manager -> Offers). A named offer with a start and end in the site's time zone takes a percentage or a fixed amount off the plans or licence types it covers, with no coupon code. The cart, product page and invoice show the list price struck through and the offer price. Whoever buys during the offer keeps the offer price on every renewal of that subscription; a lifetime licence gets it once.
+* New: offer banner with a countdown, on covered product pages and anywhere with [wplm_offer_banner]. Safe behind a page cache.
+* Rules: an offer and a coupon do not stack (the better price wins, per line); an agreed amount overrides the offer; the sign-up fee is charged in full; a free trial gets the offer on its renewals. After the end, carts go back to list price and a checkout started at the offer price is stopped once so the customer sees the new price.
+* Overlapping offers on the same licence types are refused. An offer customers bought at cannot be deleted, only ended.
+
 = 1.4.1 =
 * New: Change agreed amount, for an order whose licences are already issued (including orders issued at list price, before 1.4.0). An explicit action on the order screen with a confirmation. It changes the order total and what the order's subscriptions bill from the next renewal. Nothing is issued again and no Completed email is sent. Unpaid renewal orders already created keep their amounts and are listed. Optionally emails the customer the updated invoice.
 * Fix: after the site's security keys change, add-ons still waiting on an issued licence line can be added at their agreed shares.
@@ -167,6 +173,9 @@ The signing private key, encryption key, and HMAC secrets are stored as non-auto
 * Initial release: cryptographic licensing, device management, monitoring, revocation, native subscriptions, WooCommerce integration, and the full REST API.
 
 == Upgrade Notice ==
+
+= 1.5.0 =
+Adds dated offers. Adds one database table (wplm_offers); the upgrade runs automatically.
 
 = 1.4.1 =
 Adds Change agreed amount for orders whose licences are already issued. No database change.

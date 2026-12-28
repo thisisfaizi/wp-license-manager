@@ -1,0 +1,28 @@
+/* WP License Manager: the offer banner. Plain by default; a product add-on can restyle it
+   (wplm_offer_banner_args "class", or its own stylesheet). */
+.wplm-offer-banner {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 16px;
+	margin: 0 0 16px;
+	padding: 12px 16px;
+	border: 1px solid #f0c36d;
+	border-radius: 8px;
+	background: #fff8e5;
+	color: #1d2327;
+	line-height: 1.4;
+}
+.wplm-offer-banner[hidden] { display: none; }
+.wplm-offer-banner p { margin: 0; }
+.wplm-offer-banner__body { flex: 1 1 260px; min-width: 0; }
+.wplm-offer-banner__title { font-weight: 700; font-size: 1.05em; }
+.wplm-offer-banner__text { font-size: 0.95em; }
+.wplm-offer-banner__time { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 0.9em; }
+.wplm-offer-banner__countdown { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.1em; white-space: nowrap; }
+.wplm-offer-banner__cta { flex: 0 0 auto; }
+@media (max-width: 480px) {
+	.wplm-offer-banner__time { align-items: flex-start; }
+}
+.wplm-offer-tag { margin-left: 4px; font-weight: 600; }

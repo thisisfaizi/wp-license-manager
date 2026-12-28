@@ -445,6 +445,25 @@ class Installer {
   KEY subscription_id (subscription_id),
   KEY order_id (order_id)
 ) ENGINE=InnoDB {$charset_collate};",
+
+			// 18 — offers (dated price cuts on plans and licence types; times are UTC, the end is
+			// exclusive; targets is JSON {all, plans[], packages[]}; uses counts orders bought at it)
+			"CREATE TABLE {$p}offers (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name VARCHAR(191) NOT NULL,
+  starts_at DATETIME NOT NULL,
+  ends_at DATETIME NOT NULL,
+  discount_type VARCHAR(10) NOT NULL DEFAULT 'percent',
+  amount DECIMAL(18,4) NOT NULL DEFAULT 0.0000,
+  targets TEXT NOT NULL,
+  include_extras TINYINT NOT NULL DEFAULT 1,
+  active TINYINT NOT NULL DEFAULT 1,
+  uses INT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL,
+  updated_at DATETIME NOT NULL,
+  PRIMARY KEY  (id),
+  KEY starts_ends (starts_at,ends_at)
+) ENGINE=InnoDB {$charset_collate};",
 		);
 	}
 }

@@ -1,0 +1,874 @@
+<?php
+/**
+ * Offers: dated price cuts applied automatically, kept on every renewal.
+ *
+ * @package WPLM\Tests
+ */
+
+namespace WPLM\Tests\Integration\Licensing;
+
+use WPLM\Integrations\WooCommerce\AgreedAmount;
+use WPLM\Integrations\WooCommerce\OfferBanner;
+use WPLM\Integrations\WooCommerce\OfferCheckout;
+use WPLM\Integrations\WooCommerce\SelfServiceRenewal;
+use WPLM\Models\Offer;
+use WPLM\Models\Package;
+use WPLM\Repositories\OfferRepository;
+use WPLM\Services\OfferService;
+use WPLM\Services\Subscriptions\RenewalProcessor;
+use WPLM\Services\Subscriptions\SubscriptionService;
+use WPLM\Tests\TestCase;
+
+/**
+ * Time is set through `wplm_offers_now`; carts and orders go through WooCommerce's own cart and its
+ * classic checkout (`WC_Checkout::create_order()`), then on-hold → Completed as a bank transfer does.
+ */
+class OffersTest extends TestCase {
+
+	/** 2027-01-15 08:00:00 UTC. */
+	private const T = 1800000000;
+
+	private int $now = self::T;
+
+	/** @var array{plan_id:int, packages:Package[]} */
+	private array $plan;
+
+	private \WC_Product_Simple $product;
+
+	private int $admin;
+
+	public function set_up(): void {
+		parent::set_up();
+		update_option( 'woocommerce_currency', 'PKR' );
+		update_option( 'woocommerce_price_num_decimals', '0' );
+		update_option( 'woocommerce_calc_taxes', 'no' );
+		update_option( 'timezone_string', 'UTC' );
+		$lines         = array(
+			array(
+				'kind' => 'module',
+				'code' => 'base',
+			),
+		);
+		$this->plan    = $this->create_plan(
+			array(
+				array(
+					'name'         => 'Lifetime',
+					'billing_type' => 'lifetime',
+					'price'        => 50000,
+					'entitlements' => $lines,
+				),
+				array(
+					'name'             => 'Yearly',
+					'billing_type'     => 'recurring',
+					'billing_period'   => 'year',
+					'billing_interval' => 1,
+					'price'            => 50000,
+					'entitlements'     => $lines,
+				),
+				array(
+					'name'             => 'Monthly',
+					'billing_type'     => 'recurring',
+					'billing_period'   => 'month',
+					'billing_interval' => 1,
+					'price'            => 50000,
+					'entitlements'     => $lines,
+				),
+				array(
+					'name'             => 'Yearly with fee',
+					'billing_type'     => 'recurring',
+					'billing_period'   => 'year',
+					'billing_interval' => 1,
+					'price'            => 5000,
+					'signup_fee'       => 2000,
+					'entitlements'     => $lines,
+				),
+				array(
+					'name'             => 'Monthly with trial',
+					'billing_type'     => 'recurring',
+					'billing_period'   => 'month',
+					'billing_interval' => 1,
+					'price'            => 5000,
+					'trial_days'       => 14,
+					'entitlements'     => $lines,
+				),
+			),
+			array(
+				'name'    => 'Acme Office',
+				'profile' => 'acme-office',
+			)
+		);
+		$this->product = $this->create_plan_product( $this->plan['plan_id'] );
+		$this->admin   = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$this->make( OfferRepository::class )->flush();
+		add_filter( 'wplm_offers_now', fn() => $this->now );
+		wc_load_cart();
+		WC()->cart->empty_cart();
+		WC()->cart->remove_coupons();
+		wc_clear_notices();
+	}
+
+	public function tear_down(): void {
+		$_POST = array();
+		remove_all_filters( 'wplm_offers_now' );
+		remove_all_filters( 'wplm_package_extras' );
+		if ( function_exists( 'WC' ) && null !== WC()->cart ) {
+			WC()->cart->empty_cart();
+			WC()->cart->remove_coupons();
+		}
+		wc_clear_notices();
+		$this->make( OfferRepository::class )->flush();
+		wp_set_current_user( 0 );
+		parent::tear_down();
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Helpers
+	// ---------------------------------------------------------------------------------------------
+
+	private function package( string $name ): Package {
+		foreach ( $this->plan['packages'] as $package ) {
+			if ( $name === $package->name ) {
+				return $package;
+			}
+		}
+		$this->fail( "No package {$name}." );
+	}
+
+	private function service(): OfferService {
+		return $this->make( OfferService::class );
+	}
+
+	/** A local (site time zone) date-time for the admin form, with seconds. */
+	private function local( int $ts ): string {
+		return wp_date( 'Y-m-d H:i:s', $ts );
+	}
+
+	/**
+	 * Save an offer through the admin save (checks and all).
+	 *
+	 * @param array $input Overrides.
+	 * @return Offer
+	 */
+	private function offer( array $input = array() ): Offer {
+		$offer = $this->service()->save(
+			$input + array(
+				'name'           => 'Ramazan Offer',
+				'starts_at'      => $this->local( self::T - DAY_IN_SECONDS ),
+				'ends_at'        => $this->local( self::T + DAY_IN_SECONDS ),
+				'discount_type'  => 'percent',
+				'amount'         => '30',
+				'plan_ids'       => array( $this->plan['plan_id'] ),
+				'include_extras' => '1',
+				'active'         => '1',
+			)
+		);
+		$this->assertInstanceOf( Offer::class, $offer, is_wp_error( $offer ) ? $offer->get_error_message() : '' );
+		return $offer;
+	}
+
+	private function money( float $amount ): string {
+		return AgreedAmount::money( $amount, 'PKR' );
+	}
+
+	/** Add a licence type to the cart as the product page posts it, and total the cart. */
+	private function cart( string $package, int $customer = 0, array $more = array() ): string {
+		$customer = $customer ?: $this->create_customer();
+		wp_set_current_user( $customer );
+		$_POST = array( 'wplm_package_id' => (string) $this->package( $package )->id ) + $more;
+		$this->assertTrue( apply_filters( 'woocommerce_add_to_cart_validation', true, $this->product->get_id(), 1 ) );
+		$key = WC()->cart->add_to_cart( $this->product->get_id(), 1 );
+		$this->assertNotFalse( $key );
+		$_POST = array();
+		WC()->cart->calculate_totals();
+		return (string) $key;
+	}
+
+	/**
+	 * Place the order through WooCommerce's classic checkout, as a bank transfer: on-hold.
+	 *
+	 * @return \WC_Order|\WP_Error
+	 */
+	private function checkout() {
+		WC()->cart->calculate_totals();
+		$user     = wp_get_current_user();
+		$order_id = WC()->checkout()->create_order(
+			array(
+				'payment_method'     => 'bacs',
+				'billing_email'      => $user->user_email ?: 'buyer@example.org',
+				'billing_first_name' => 'Test',
+				'billing_last_name'  => 'Buyer',
+				'billing_country'    => 'PK',
+			)
+		);
+		if ( is_wp_error( $order_id ) ) {
+			return $order_id;
+		}
+		$order = wc_get_order( $order_id );
+		$order->set_customer_id( get_current_user_id() );
+		$order->save();
+		do_action( 'woocommerce_checkout_order_created', $order );
+		$order->update_status( 'on-hold' );
+		WC()->cart->empty_cart();
+		return wc_get_order( $order_id );
+	}
+
+	private function placed( string $package ): \WC_Order {
+		$this->cart( $package );
+		$order = $this->checkout();
+		$this->assertInstanceOf( \WC_Order::class, $order, is_wp_error( $order ) ? $order->get_error_message() : '' );
+		return $order;
+	}
+
+	private function complete( \WC_Order $order ): \WC_Order {
+		wp_set_current_user( $this->admin );
+		$order = wc_get_order( $order->get_id() );
+		$order->update_status( 'completed' );
+		return wc_get_order( $order->get_id() );
+	}
+
+	private function line( \WC_Order $order ): \WC_Order_Item_Product {
+		$items = array_values( wc_get_order( $order->get_id() )->get_items() );
+		return $items[0];
+	}
+
+	private function notes( \WC_Order $order ): string {
+		return implode( "\n", wp_list_pluck( wc_get_order_notes( array( 'order_id' => $order->get_id() ) ), 'content' ) );
+	}
+
+	private function subscription( \WC_Order $order ): \WPLM\Models\Subscription {
+		$sub_id = (int) $this->line( $order )->get_meta( '_wplm_subscription_id' );
+		$this->assertGreaterThan( 0, $sub_id, 'A subscription was opened.' );
+		return $this->make( SubscriptionService::class )->get( $sub_id );
+	}
+
+	private function subscription_items( int $sub_id ): array {
+		return $this->make( \WPLM\Repositories\SubscriptionRepository::class )->get_items( $sub_id );
+	}
+
+	private function renewal_total( \WPLM\Models\Subscription $sub ): float {
+		return (float) $this->make( SelfServiceRenewal::class )->create_renewal_order_object( $sub->id )->get_total();
+	}
+
+	private function coupon( string $code, string $type, float $amount ): void {
+		$coupon = new \WC_Coupon();
+		$coupon->set_code( $code );
+		$coupon->set_discount_type( $type );
+		$coupon->set_amount( $amount );
+		$coupon->save();
+	}
+
+	private function errors_shown(): string {
+		return implode( ' ', wp_list_pluck( wc_get_notices( 'error' ), 'notice' ) );
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// The window and the price
+	// ---------------------------------------------------------------------------------------------
+
+	public function test_the_offer_applies_from_its_first_second_to_the_second_before_its_end(): void {
+		$offer = $this->offer();
+		$pkg   = $this->package( 'Yearly' );
+		$start = self::T - DAY_IN_SECONDS;
+		$end   = self::T + DAY_IN_SECONDS;
+		$this->assertSame( $start, $offer->starts_ts() );
+		$this->assertSame( $end, $offer->ends_ts() );
+
+		$this->assertNull( $this->service()->best_for( $pkg, array(), $start - 1 ), 'One second before it starts: list price.' );
+		$this->assertEqualsWithDelta( 35000.0, $this->service()->best_for( $pkg, array(), $start )['licence'], 0.001, 'Its first second.' );
+		$this->assertEqualsWithDelta( 35000.0, $this->service()->best_for( $pkg, array(), $end - 1 )['licence'], 0.001, 'Its last second.' );
+		$this->assertNull( $this->service()->best_for( $pkg, array(), $end ), 'At its end it is over.' );
+
+		// The same through the cart, at both edges of the end.
+		$this->now = $end - 1;
+		$this->cart( 'Yearly' );
+		$this->assertEqualsWithDelta( 35000.0, (float) WC()->cart->get_total( 'edit' ), 0.001 );
+		$this->now = $end;
+		WC()->cart->calculate_totals();
+		$this->assertEqualsWithDelta( 50000.0, (float) WC()->cart->get_total( 'edit' ), 0.001, 'A cart made during the offer goes back to list price at its end.' );
+	}
+
+	public function test_an_offer_switched_off_or_for_another_plan_does_not_apply(): void {
+		$other = $this->create_plan(
+			array(
+				array(
+					'name'         => 'Other lifetime',
+					'billing_type' => 'lifetime',
+					'price'        => 10000,
+				),
+			)
+		);
+		$this->offer( array( 'plan_ids' => array( $other['plan_id'] ) ) );
+		$this->assertNull( $this->service()->best_for( $this->package( 'Yearly' ) ), 'Another plan\'s offer.' );
+		$this->assertNotNull( $this->service()->best_for( $other['packages'][0] ) );
+
+		$off = $this->offer(
+			array(
+				'name'      => 'Paused',
+				'active'    => '',
+				'plan_ids'  => array(),
+				'all_plans' => '1',
+			)
+		);
+		$this->assertFalse( $off->active );
+		$this->assertNull( $this->service()->best_for( $this->package( 'Lifetime' ) ), 'A switched-off offer never applies.' );
+
+		$single = $this->offer(
+			array(
+				'name'        => 'Lifetime only',
+				'plan_ids'    => array(),
+				'package_ids' => array( $this->package( 'Lifetime' )->id ),
+			)
+		);
+		$this->assertSame( $single->id, $this->service()->best_for( $this->package( 'Lifetime' ) )['offer_id'], 'A single licence type.' );
+		$this->assertNull( $this->service()->best_for( $this->package( 'Yearly' ) ), 'Not its siblings.' );
+	}
+
+	public function test_percent_and_fixed_prices_and_an_offer_never_makes_a_licence_free(): void {
+		$pkg     = $this->package( 'Monthly' );
+		$percent = new Offer();
+		$percent->id            = 1;
+		$percent->name          = 'P';
+		$percent->discount_type = 'percent';
+		$percent->amount        = 30;
+		$percent->include_extras = true;
+		$percent->ends_at       = '2030-01-01 00:00:00';
+		$t = OfferService::terms( $percent, $pkg, array( 1500, 1500 ) );
+		$this->assertSame( 35000.0, $t['licence'] );
+		$this->assertSame( array( 1050.0, 1050.0 ), $t['extras'], 'Each add-on is cut by the percentage.' );
+		$this->assertSame( 53000.0, $t['list_first'] );
+		$this->assertSame( 37100.0, $t['offer_first'] );
+
+		$percent->include_extras = false;
+		$this->assertSame( array( 1500.0, 1500.0 ), OfferService::terms( $percent, $pkg, array( 1500, 1500 ) )['extras'], 'Add-ons not included keep their price.' );
+
+		$fixed                 = clone $percent;
+		$fixed->discount_type  = 'fixed';
+		$fixed->amount         = 15000;
+		$fixed->include_extras = true;
+		$t = OfferService::terms( $fixed, $pkg, array( 1500, 1500 ) );
+		// 38,000 over 53,000: licence 35,849.06 → 35,849, add-ons 1,075.47 → 1,075 each; +1 on the licence.
+		$this->assertSame( 38000.0, $t['offer_period'] );
+		$this->assertSame( 35850.0, $t['licence'], 'The rounding remainder goes on the licence type.' );
+		$this->assertSame( array( 1075.0, 1075.0 ), $t['extras'] );
+
+		$fixed->amount = 50000;
+		$this->assertNull( OfferService::terms( $fixed, $pkg ), 'A fixed amount that would make the licence free does not apply.' );
+		$fixed->amount = 49999;
+		$this->assertSame( 1.0, OfferService::terms( $fixed, $pkg )['licence'] );
+
+		$this->assertInstanceOf( \WP_Error::class, $this->service()->save( array( 'name' => 'X', 'starts_at' => $this->local( self::T ), 'ends_at' => $this->local( self::T + 60 ), 'discount_type' => 'percent', 'amount' => '100', 'all_plans' => '1', 'active' => '1' ) ), '100% is refused at save.' );
+		$this->assertInstanceOf( \WP_Error::class, $this->service()->save( array( 'name' => 'X', 'starts_at' => $this->local( self::T + 60 ), 'ends_at' => $this->local( self::T ), 'discount_type' => 'percent', 'amount' => '10', 'all_plans' => '1', 'active' => '1' ) ), 'An end before the start is refused.' );
+		$this->assertInstanceOf( \WP_Error::class, $this->service()->save( array( 'name' => 'X', 'starts_at' => $this->local( self::T ), 'ends_at' => $this->local( self::T + 60 ), 'discount_type' => 'percent', 'amount' => '10', 'active' => '1' ) ), 'An offer that covers nothing is refused.' );
+	}
+
+	public function test_offer_times_are_entered_in_the_site_time_zone(): void {
+		update_option( 'timezone_string', 'Asia/Karachi' );
+		$offer = $this->offer(
+			array(
+				'starts_at' => '2027-02-18T00:00',
+				'ends_at'   => '2027-03-20T23:59',
+			)
+		);
+		$this->assertSame( '2027-02-17 19:00:00', $offer->starts_at, 'Midnight in Karachi is 19:00 UTC the day before.' );
+		$this->assertSame( '2027-03-20 18:59:00', $offer->ends_at );
+		$this->assertSame( '2027-02-18T00:00', OfferService::local_input( $offer->starts_at ), 'Shown back in Karachi time.' );
+		$this->assertFalse( $offer->is_live( (int) strtotime( '2027-02-17 18:59:59 UTC' ) ) );
+		$this->assertTrue( $offer->is_live( (int) strtotime( '2027-02-17 19:00:00 UTC' ) ) );
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Cart, checkout, invoice
+	// ---------------------------------------------------------------------------------------------
+
+	public function test_the_cart_sells_at_the_offer_price_and_shows_the_list_price_struck_through(): void {
+		$this->offer();
+		$key  = $this->cart( 'Yearly' );
+		$item = WC()->cart->get_cart()[ $key ];
+		$this->assertEqualsWithDelta( 35000.0, (float) WC()->cart->get_total( 'edit' ), 0.001 );
+		$this->assertSame( 35000.0, (float) $item['wplm_offer']['offer_first'] );
+
+		$price = (string) apply_filters( 'woocommerce_cart_item_price', '', $item, $key );
+		$this->assertStringContainsString( '<del', $price );
+		$this->assertStringContainsString( '50,000', $price );
+		$this->assertStringContainsString( '35,000', $price );
+		$data = (string) wp_json_encode( apply_filters( 'woocommerce_get_item_data', array(), $item ) );
+		$this->assertStringContainsString( 'Ramazan Offer: 30% off.', $data );
+		$this->assertStringContainsString( 'Renews at', $data );
+	}
+
+	public function test_checkout_records_the_offer_and_the_invoice_reads_list_price_discount_and_total(): void {
+		$offer = $this->offer();
+		$order = $this->placed( 'Yearly' );
+		$item  = $this->line( $order );
+
+		$this->assertEqualsWithDelta( 50000.0, (float) $item->get_subtotal(), 0.001, 'Subtotal: the list price.' );
+		$this->assertEqualsWithDelta( 35000.0, (float) $item->get_total(), 0.001, 'Total: the offer price.' );
+		$this->assertEqualsWithDelta( 15000.0, (float) $order->get_discount_total(), 0.001, 'The order counts the offer as its discount.' );
+		$this->assertEqualsWithDelta( 35000.0, (float) $order->get_total(), 0.001 );
+		$this->assertSame( (string) $offer->id, (string) $item->get_meta( OfferService::META_ID ) );
+		$this->assertSame( array( array( 'id' => $offer->id, 'name' => 'Ramazan Offer' ) ), json_decode( (string) $order->get_meta( OfferService::ORDER_META ), true ) );
+
+		$rows = $order->get_order_item_totals();
+		$this->assertSame( 'List price:', $rows['cart_subtotal']['label'] );
+		$this->assertArrayNotHasKey( 'discount', $rows, 'No plain "Discount" row: the offer has its own.' );
+		$this->assertSame( 'Ramazan Offer discount:', $rows[ 'wplm_offer_' . $offer->id ]['label'] );
+		$this->assertStringContainsString( '15,000', $rows[ 'wplm_offer_' . $offer->id ]['value'] );
+		$order_of = array_values( array_intersect( array_keys( $rows ), array( 'cart_subtotal', 'wplm_offer_' . $offer->id, 'order_total' ) ) );
+		$this->assertSame( array( 'cart_subtotal', 'wplm_offer_' . $offer->id, 'order_total' ), $order_of, 'List price, the offer\'s discount, then the total.' );
+
+		$this->make( OfferRepository::class )->flush();
+		$this->assertSame( 1, $this->make( OfferRepository::class )->find( $offer->id )->uses, 'One order bought at it.' );
+	}
+
+	public function test_a_yearly_licence_bought_in_the_offer_renews_at_the_offer_price(): void {
+		$offer = $this->offer();
+		$order = $this->complete( $this->placed( 'Yearly' ) );
+		$sub   = $this->subscription( $order );
+
+		$this->assertEqualsWithDelta( 35000.0, $sub->recurring_total, 0.001, 'The subscription bills the offer price.' );
+		$items = $this->subscription_items( $sub->id );
+		$this->assertCount( 1, $items );
+		$this->assertEqualsWithDelta( 35000.0, $items[0]->line_total, 0.001 );
+		$this->assertSame( $offer->id, (int) $items[0]->meta['offer_id'], 'The subscription records the offer.' );
+		$this->assertSame( 'Ramazan Offer', $items[0]->meta['offer_name'] );
+		$this->assertEqualsWithDelta( 35000.0, $this->renewal_total( $sub ), 0.001, 'The renewal invoice.' );
+		$processor = $this->make( RenewalProcessor::class );
+		$this->assertEqualsWithDelta( 35000.0, $processor->renewal_amount( $sub, $processor->items_paid_ahead( $sub ) ), 0.001, 'The card charge.' );
+
+		global $wpdb;
+		$notes = implode( ' ', $wpdb->get_col( $wpdb->prepare( "SELECT note FROM {$wpdb->prefix}wplm_subscription_notes WHERE subscription_id = %d", $sub->id ) ) );
+		$this->assertStringContainsString( 'Sold at the Ramazan Offer (offer #' . $offer->id . ')', $notes );
+		$this->assertStringContainsString( 'was issued at the Ramazan Offer price: ' . $this->money( 35000 ) . ' (list ' . $this->money( 50000 ) . ')', $this->notes( $order ) );
+
+		// Long after the offer ended, the renewal still bills the offer price.
+		$this->now = self::T + 400 * DAY_IN_SECONDS;
+		$this->assertEqualsWithDelta( 35000.0, $this->renewal_total( $sub ), 0.001 );
+	}
+
+	public function test_an_order_placed_in_the_offer_and_completed_after_it_ends_keeps_it(): void {
+		$this->offer();
+		$order     = $this->placed( 'Monthly' );
+		$this->now = self::T + 10 * DAY_IN_SECONDS; // The bank transfer arrives after the offer.
+		$order     = $this->complete( $order );
+		$this->assertEqualsWithDelta( 35000.0, $this->subscription( $order )->recurring_total, 0.001, 'The order was placed at the offer: it keeps it.' );
+	}
+
+	public function test_a_lifetime_licence_pays_the_offer_price_once(): void {
+		$this->offer();
+		$order = $this->complete( $this->placed( 'Lifetime' ) );
+		$item  = $this->line( $order );
+		$this->assertEqualsWithDelta( 35000.0, (float) $order->get_total(), 0.001 );
+		$this->assertSame( 0, (int) $item->get_meta( '_wplm_subscription_id' ), 'No subscription: paid once.' );
+		$this->assertNotSame( '', (string) $item->get_meta( '_wplm_license_ids' ) );
+	}
+
+	public function test_the_sign_up_fee_is_charged_in_full(): void {
+		$this->offer();
+		$order = $this->placed( 'Yearly with fee' );
+		$item  = $this->line( $order );
+		$this->assertEqualsWithDelta( 7000.0, (float) $item->get_subtotal(), 0.001, 'List first payment: fee 2,000 + 5,000.' );
+		$this->assertEqualsWithDelta( 5500.0, (float) $order->get_total(), 0.001, 'Fee 2,000 in full + 3,500 (30% off 5,000).' );
+		$sub = $this->subscription( $this->complete( $order ) );
+		$this->assertEqualsWithDelta( 3500.0, $sub->recurring_total, 0.001, 'Renews at the offer price.' );
+		$this->assertEqualsWithDelta( 2000.0, $sub->signup_fee, 0.001, 'The subscription records the fee charged.' );
+	}
+
+	public function test_a_free_trial_charges_only_its_fee_and_renews_at_the_offer_price(): void {
+		$this->offer();
+		$order = $this->placed( 'Monthly with trial' );
+		$item  = $this->line( $order );
+		$this->assertEqualsWithDelta( 0.0, (float) $order->get_total(), 0.001, 'Nothing is charged for the trial.' );
+		$this->assertEqualsWithDelta( 0.0, (float) $item->get_subtotal(), 0.001, 'No discount to show on the first order.' );
+		$this->assertStringContainsString( 'from the first payment after it', (string) $item->get_meta( 'Offer' ) );
+		$sub = $this->subscription( $this->complete( $order ) );
+		$this->assertEqualsWithDelta( 3500.0, $sub->recurring_total, 0.001, 'The first payment after the trial bills the offer price.' );
+		$this->assertSame( 'trial', $sub->status );
+	}
+
+	public function test_extras_are_discounted_with_the_licence_and_renew_at_their_offer_prices(): void {
+		$this->offer_extras();
+		$this->offer();
+		$this->cart( 'Monthly', 0, array( 'wplm_extras' => array( 'module:factory' => '1', 'module:pos' => '1' ) ) );
+		$this->assertEqualsWithDelta( 37100.0, (float) WC()->cart->get_total( 'edit' ), 0.001, '35,000 + 1,050 + 1,050.' );
+		$order = $this->checkout();
+		$this->assertInstanceOf( \WC_Order::class, $order );
+		$this->assertEqualsWithDelta( 53000.0, (float) $this->line( $order )->get_subtotal(), 0.001 );
+
+		$sub = $this->subscription( $this->complete( $order ) );
+		$this->assertEqualsWithDelta( 37100.0, $sub->recurring_total, 0.001 );
+		$totals = array_map( static fn( $i ) => round( $i->line_total, 2 ), $this->subscription_items( $sub->id ) );
+		sort( $totals );
+		$this->assertSame( array( 1050.0, 1050.0, 35000.0 ), $totals, 'Each add-on renews at its offer price.' );
+		$this->assertEqualsWithDelta( 37100.0, $this->renewal_total( $sub ), 0.001 );
+	}
+
+	public function test_extras_keep_their_price_when_the_offer_does_not_include_them(): void {
+		$this->offer_extras();
+		$this->offer( array( 'include_extras' => '' ) );
+		$this->cart( 'Monthly', 0, array( 'wplm_extras' => array( 'module:factory' => '1' ) ) );
+		$this->assertEqualsWithDelta( 36500.0, (float) WC()->cart->get_total( 'edit' ), 0.001, '35,000 + Factory 1,500 at list.' );
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// After the end
+	// ---------------------------------------------------------------------------------------------
+
+	public function test_after_the_end_a_cart_goes_back_to_list_price_and_checkout_is_stopped_once(): void {
+		$this->offer();
+		$key = $this->cart( 'Yearly' );
+		$this->assertEqualsWithDelta( 35000.0, (float) WC()->cart->get_total( 'edit' ), 0.001 );
+
+		$this->now = self::T + DAY_IN_SECONDS; // Over, though the customer still has the old page open.
+		WC()->cart->calculate_totals();
+		$this->assertEqualsWithDelta( 50000.0, (float) WC()->cart->get_total( 'edit' ), 0.001 );
+		$this->assertArrayNotHasKey( 'wplm_offer', WC()->cart->get_cart()[ $key ] );
+
+		do_action( 'woocommerce_check_cart_items' );
+		$this->assertStringContainsString( 'The Ramazan Offer has ended, so "Licensed product" is now at its list price.', $this->errors_shown() );
+		wc_clear_notices();
+		do_action( 'woocommerce_check_cart_items' );
+		$this->assertSame( '', $this->errors_shown(), 'Said once: the customer has seen the new price.' );
+
+		$order = $this->checkout();
+		$this->assertInstanceOf( \WC_Order::class, $order );
+		$this->assertEqualsWithDelta( 50000.0, (float) $order->get_total(), 0.001 );
+		$this->assertSame( '', (string) $this->line( $order )->get_meta( OfferService::META_ID ), 'No offer recorded.' );
+		$this->assertEqualsWithDelta( 50000.0, $this->subscription( $this->complete( $order ) )->recurring_total, 0.001 );
+	}
+
+	public function test_an_offer_that_ends_between_pricing_and_the_order_line_stops_the_checkout(): void {
+		$this->offer();
+		$this->cart( 'Yearly' );
+		$this->now = self::T + DAY_IN_SECONDS; // Ends after the cart was totalled, before the line is made.
+		$order     = new \WC_Order();
+		try {
+			WC()->checkout()->create_order_line_items( $order, WC()->cart );
+			$this->fail( 'The checkout must stop.' );
+		} catch ( \Exception $e ) {
+			$this->assertStringContainsString( 'The Ramazan Offer has just ended, so your cart is now at list price.', $e->getMessage() );
+		}
+		$this->assertEqualsWithDelta( 50000.0, (float) WC()->cart->get_total( 'edit' ), 0.001, 'The cart shows the price that applies now.' );
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Coupons and agreed amounts
+	// ---------------------------------------------------------------------------------------------
+
+	public function test_a_smaller_coupon_does_not_stack_and_the_offer_price_stays(): void {
+		$this->offer();
+		$this->coupon( 'save10', 'percent', 10 );
+		$key = $this->cart( 'Yearly' );
+		WC()->cart->apply_coupon( 'save10' );
+		WC()->cart->calculate_totals();
+		$this->assertEqualsWithDelta( 35000.0, (float) WC()->cart->get_total( 'edit' ), 0.001, 'Not 31,500: the coupon skips a line at its offer price.' );
+		$this->assertEqualsWithDelta( 0.0, (float) WC()->cart->get_discount_total(), 0.001 );
+		$this->assertArrayHasKey( 'wplm_offer', WC()->cart->get_cart()[ $key ] );
+	}
+
+	public function test_a_bigger_coupon_wins_and_the_line_renews_at_list_price(): void {
+		$this->offer();
+		$this->coupon( 'half', 'percent', 50 );
+		$key = $this->cart( 'Yearly' );
+		WC()->cart->apply_coupon( 'half' );
+		WC()->cart->calculate_totals();
+		$this->assertEqualsWithDelta( 25000.0, (float) WC()->cart->get_total( 'edit' ), 0.001, 'Not 17,500: the coupon at list price, without the offer.' );
+		$item = WC()->cart->get_cart()[ $key ];
+		$this->assertArrayNotHasKey( 'wplm_offer', $item );
+		$this->assertStringContainsString( 'Your coupon saves you more than the Ramazan Offer', (string) wp_json_encode( apply_filters( 'woocommerce_get_item_data', array(), $item ) ) );
+
+		$order = $this->checkout();
+		$this->assertInstanceOf( \WC_Order::class, $order );
+		$this->assertSame( '', (string) $this->line( $order )->get_meta( OfferService::META_ID ), 'A line where the coupon won carries no offer.' );
+		$this->assertEqualsWithDelta( 50000.0, $this->subscription( $this->complete( $order ) )->recurring_total, 0.001, 'A coupon is paid once: renewals at list.' );
+	}
+
+	public function test_an_agreed_amount_overrides_the_offer_and_clearing_it_goes_back_to_the_offer(): void {
+		$offer = $this->offer();
+		$order = $this->placed( 'Yearly' );
+		wp_set_current_user( $this->admin );
+		$agreed = $this->agreed_amount();
+		$this->assertSame( array(), $agreed->save( wc_get_order( $order->get_id() ), '20000', null ) );
+		$order = wc_get_order( $order->get_id() );
+		$this->assertEqualsWithDelta( 20000.0, (float) $order->get_total(), 0.001 );
+		$rows = $order->get_order_item_totals();
+		$this->assertArrayNotHasKey( 'wplm_offer_' . $offer->id, $rows, 'The agreed amount\'s discount, not the offer\'s.' );
+		$shown = wp_list_pluck( $this->line( $order )->get_formatted_meta_data(), 'key' );
+		$this->assertNotContains( 'Offer', $shown, 'The line no longer says it is sold at the offer.' );
+
+		// Cleared: back to the offer price the order was placed at, not list.
+		$this->assertSame( array(), $agreed->save( wc_get_order( $order->get_id() ), '', null ) );
+		$order = wc_get_order( $order->get_id() );
+		$this->assertEqualsWithDelta( 35000.0, (float) $order->get_total(), 0.001 );
+
+		$this->assertSame( array(), $agreed->save( wc_get_order( $order->get_id() ), '20000', null ) );
+		$sub = $this->subscription( $this->complete( wc_get_order( $order->get_id() ) ) );
+		$this->assertEqualsWithDelta( 20000.0, $sub->recurring_total, 0.001, 'The agreed amount wins over the offer.' );
+	}
+
+	public function test_a_line_changed_after_checkout_is_issued_at_list_price_with_a_note(): void {
+		$this->offer();
+		$order = $this->placed( 'Yearly' );
+		$item  = $this->line( $order );
+		$item->set_total( '50000' ); // An edit on the order screen.
+		$item->save();
+		$order = $this->complete( wc_get_order( $order->get_id() ) );
+		$this->assertEqualsWithDelta( 50000.0, $this->subscription( $order )->recurring_total, 0.001 );
+		$this->assertStringContainsString( 'was not sold at the Ramazan Offer: its total no longer matches the offer price', $this->notes( $order ) );
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Overlaps, deleting, ending
+	// ---------------------------------------------------------------------------------------------
+
+	public function test_overlapping_offers_on_the_same_licence_types_are_refused(): void {
+		$first = $this->offer();
+		$clash = $this->service()->save(
+			array(
+				'name'          => 'New Year Offer',
+				'starts_at'     => $this->local( self::T ),
+				'ends_at'       => $this->local( self::T + 3 * DAY_IN_SECONDS ),
+				'discount_type' => 'percent',
+				'amount'        => '20',
+				'package_ids'   => array( $this->package( 'Yearly' )->id ),
+				'active'        => '1',
+			)
+		);
+		$this->assertInstanceOf( \WP_Error::class, $clash );
+		$this->assertSame( 'wplm_offer_overlap', $clash->get_error_code() );
+		$this->assertStringContainsString( 'overlaps "Ramazan Offer"', $clash->get_error_message() );
+
+		$every = $this->service()->save(
+			array(
+				'name'          => 'Year-end Offer',
+				'starts_at'     => $this->local( self::T ),
+				'ends_at'       => $this->local( self::T + 60 ),
+				'discount_type' => 'fixed',
+				'amount'        => '1000',
+				'all_plans'     => '1',
+				'active'        => '1',
+			)
+		);
+		$this->assertInstanceOf( \WP_Error::class, $every, 'Every plan overlaps everything.' );
+
+		$next = $this->offer(
+			array(
+				'name'      => '14 August Offer',
+				'starts_at' => $this->local( $first->ends_ts() ),
+				'ends_at'   => $this->local( $first->ends_ts() + DAY_IN_SECONDS ),
+			)
+		);
+		$this->assertSame( $first->ends_at, $next->starts_at, 'Back to back is fine: an end is exclusive.' );
+
+		$paused = $this->offer(
+			array(
+				'name'   => 'Paused clash',
+				'active' => '',
+			)
+		);
+		$this->assertFalse( $paused->active, 'A switched-off offer may overlap.' );
+		$this->assertInstanceOf( \WP_Error::class, $this->service()->save( array( 'id' => $paused->id, 'active' => '1' ) + $this->form( $paused ) ), 'Switching it on is refused while it clashes.' );
+	}
+
+	public function test_when_two_offers_apply_the_lower_price_wins_then_the_one_ending_first(): void {
+		$repo = $this->make( OfferRepository::class );
+		$make = function ( string $name, float $percent, int $ends ) use ( $repo ): int {
+			$o                 = new Offer();
+			$o->name           = $name;
+			$o->starts_at      = gmdate( 'Y-m-d H:i:s', self::T - 60 );
+			$o->ends_at        = gmdate( 'Y-m-d H:i:s', $ends );
+			$o->discount_type  = 'percent';
+			$o->amount         = $percent;
+			$o->all_plans      = true;
+			$o->include_extras = true;
+			$o->active         = true;
+			return $repo->create( $o ); // Written directly: the admin save would refuse the overlap.
+		};
+		$twenty = $make( 'Twenty', 20, self::T + 600 );
+		$thirty = $make( 'Thirty', 30, self::T + 900 );
+		$this->assertSame( $thirty, $this->service()->best_for( $this->package( 'Yearly' ) )['offer_id'], 'The lower price wins.' );
+		$tie = $make( 'Thirty too', 30, self::T + 300 );
+		$this->assertSame( $tie, $this->service()->best_for( $this->package( 'Yearly' ) )['offer_id'], 'Same price: the one that ends first.' );
+		unset( $twenty );
+	}
+
+	public function test_a_used_offer_cannot_be_deleted_or_have_its_discount_changed_only_ended(): void {
+		$unused = $this->offer(
+			array(
+				'name'      => 'Unused',
+				'starts_at' => $this->local( self::T + 10 * DAY_IN_SECONDS ),
+				'ends_at'   => $this->local( self::T + 11 * DAY_IN_SECONDS ),
+			)
+		);
+		$this->assertTrue( $this->service()->delete( $unused->id ), 'Never used: it can be deleted.' );
+		$this->assertNull( $this->make( OfferRepository::class )->find( $unused->id ) );
+
+		$offer = $this->offer();
+		$this->placed( 'Yearly' );
+		$this->make( OfferRepository::class )->flush();
+		$offer = $this->make( OfferRepository::class )->find( $offer->id );
+		$this->assertTrue( $this->service()->used( $offer ) );
+
+		$refused = $this->service()->delete( $offer->id );
+		$this->assertInstanceOf( \WP_Error::class, $refused );
+		$this->assertSame( 'wplm_offer_used', $refused->get_error_code() );
+		$this->assertNotNull( $this->make( OfferRepository::class )->find( $offer->id ), 'Still there.' );
+
+		$locked = $this->service()->save( array( 'amount' => '40' ) + $this->form( $offer ) );
+		$this->assertInstanceOf( \WP_Error::class, $locked );
+		$this->assertSame( 'wplm_offer_locked', $locked->get_error_code() );
+
+		$renamed = $this->service()->save( array( 'name' => 'Ramazan Mubarak Offer' ) + $this->form( $offer ) );
+		$this->assertInstanceOf( Offer::class, $renamed, 'A used offer may be renamed.' );
+
+		$this->assertTrue( $this->service()->end_now( $offer->id ) );
+		$this->make( OfferRepository::class )->flush();
+		$ended = $this->make( OfferRepository::class )->find( $offer->id );
+		$this->assertSame( gmdate( 'Y-m-d H:i:s', self::T ), $ended->ends_at, 'Ended at this second.' );
+		$this->assertNull( $this->service()->best_for( $this->package( 'Yearly' ) ) );
+
+		// Even with its use count lost, the order line that names it keeps it from being deleted.
+		global $wpdb;
+		$wpdb->update( $wpdb->prefix . 'wplm_offers', array( 'uses' => 0 ), array( 'id' => $offer->id ) );
+		$this->make( OfferRepository::class )->flush();
+		$this->assertInstanceOf( \WP_Error::class, $this->service()->delete( $offer->id ) );
+	}
+
+	/** An offer as the edit form posts it back. */
+	private function form( Offer $offer ): array {
+		return array(
+			'id'             => $offer->id,
+			'name'           => $offer->name,
+			'starts_at'      => OfferService::local_input( $offer->starts_at ) . ':' . gmdate( 's', $offer->starts_ts() ),
+			'ends_at'        => OfferService::local_input( $offer->ends_at ) . ':' . gmdate( 's', $offer->ends_ts() ),
+			'discount_type'  => $offer->discount_type,
+			'amount'         => (string) $offer->amount,
+			'all_plans'      => $offer->all_plans ? '1' : '',
+			'plan_ids'       => $offer->plan_ids,
+			'package_ids'    => $offer->package_ids,
+			'include_extras' => $offer->include_extras ? '1' : '',
+			'active'         => $offer->active ? '1' : '',
+		);
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Banner, REST
+	// ---------------------------------------------------------------------------------------------
+
+	public function test_the_banner_shows_the_offer_and_a_countdown_only_while_it_is_live(): void {
+		$banner = new OfferBanner( $this->service() );
+		$this->assertSame( '', $banner->shortcode( array() ), 'No offer: nothing.' );
+
+		$offer = $this->offer();
+		$html  = $banner->shortcode( array( 'plan' => (string) $this->plan['plan_id'] ) );
+		$this->assertStringContainsString( 'Ramazan Offer', $html );
+		$this->assertStringContainsString( '30% off licences and add-ons.', $html );
+		$this->assertStringContainsString( 'data-wplm-offer-ends="' . $offer->ends_ts() . '"', $html, 'The browser counts down to the end the server printed.' );
+		$this->assertMatchesRegularExpression( '/class="wplm-offer-banner__countdown" aria-hidden="true"/', $html, 'The ticking clock is hidden from screen readers.' );
+		$this->assertStringContainsString( 'Ends ', $html, 'A static end for screen readers.' );
+		$this->assertStringContainsString( '1d 0h 0m', $html );
+		$this->assertStringContainsString( 'aria-labelledby=', $html );
+		$this->assertStringNotContainsString( 'aria-live', $html );
+
+		$this->assertSame( '', $banner->shortcode( array( 'plan' => '999999' ) ), 'Another plan: nothing.' );
+		$this->now = $offer->ends_ts();
+		$this->assertSame( '', $banner->shortcode( array() ), 'Over: nothing.' );
+	}
+
+	public function test_rest_cannot_change_an_orders_offer(): void {
+		$this->offer();
+		$order   = $this->placed( 'Yearly' );
+		$request = new \WP_REST_Request( 'PUT', '/wc/v3/orders/' . $order->get_id() );
+		$request->set_param( 'meta_data', array( array( 'key' => OfferService::ORDER_META, 'value' => '[]' ) ) );
+		$result = $this->make( OfferCheckout::class )->refuse_rest_request( null, null, $request );
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'wplm_offer_rest', $result->get_error_code() );
+
+		$same = new \WP_REST_Request( 'PUT', '/wc/v3/orders/' . $order->get_id() );
+		$same->set_param( 'meta_data', array( array( 'key' => OfferService::ORDER_META, 'value' => (string) $order->get_meta( OfferService::ORDER_META ) ) ) );
+		$this->assertNull( $this->make( OfferCheckout::class )->refuse_rest_request( null, null, $same ), 'A stored value sent back unchanged is fine.' );
+		$this->assertContains( OfferService::META_TERMS, apply_filters( 'woocommerce_hidden_order_itemmeta', array() ), 'Hidden from (and refused by) the line meta editor.' );
+	}
+
+	public function test_the_offers_screen_lists_offers_and_offers_delete_only_when_unused(): void {
+		wp_set_current_user( $this->admin );
+		$used   = $this->offer();
+		$unused = $this->offer(
+			array(
+				'name'      => 'New Year Offer',
+				'starts_at' => $this->local( self::T + 10 * DAY_IN_SECONDS ),
+				'ends_at'   => $this->local( self::T + 11 * DAY_IN_SECONDS ),
+			)
+		);
+		$this->placed( 'Yearly' );
+		wp_set_current_user( $this->admin );
+		$this->make( OfferRepository::class )->flush();
+		$screen = new \WPLM\Admin\Screens\OfferScreen( $this->service(), $this->make( \WPLM\Services\PlanService::class ) );
+
+		ob_start();
+		$screen->render_page();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'Ramazan Offer', $html );
+		$this->assertStringContainsString( 'New Year Offer', $html );
+		$this->assertStringContainsString( 'Live', $html );
+		$this->assertStringContainsString( 'Scheduled', $html );
+		$this->assertSame( 1, substr_count( $html, 'do=delete' ), 'Delete is offered only for the unused offer.' );
+		$this->assertStringContainsString( 'do=delete&#038;id=' . $unused->id, $html );
+		$this->assertStringContainsString( 'do=end&#038;id=' . $used->id, $html );
+
+		$_GET = array(
+			'action' => 'edit',
+			'id'     => (string) $used->id,
+		);
+		ob_start();
+		$screen->render_page();
+		$form = (string) ob_get_clean();
+		$_GET = array();
+		$this->assertStringContainsString( 'its start, discount and licence types are locked', $form );
+		$this->assertStringContainsString( 'name="ends_at"', $form );
+	}
+
+	/** Package extras: two monthly modules on a recurring licence type. */
+	private function offer_extras(): void {
+		add_filter(
+			'wplm_package_extras',
+			static function ( $offers, $ctx ) {
+				if ( 'lifetime' === $ctx['billing'] ) {
+					return $offers;
+				}
+				foreach ( array( 'factory' => 'Factory', 'pos' => 'POS' ) as $code => $label ) {
+					$offers[] = array(
+						'id'         => 'module:' . $code,
+						'label'      => $label,
+						'group'      => 'module',
+						'unit_price' => 1500,
+						'recurring'  => null,
+						'max_qty'    => 1,
+						'lines'      => array(
+							array(
+								'kind' => 'module',
+								'code' => $code,
+								'qty'  => 1,
+							),
+						),
+					);
+				}
+				return $offers;
+			},
+			10,
+			2
+		);
+	}
+
+	/** The AgreedAmount instance the plugin registered. */
+	private function agreed_amount(): AgreedAmount {
+		global $wp_filter;
+		foreach ( $wp_filter['woocommerce_process_shop_order_meta']->callbacks as $callbacks ) {
+			foreach ( $callbacks as $callback ) {
+				if ( is_array( $callback['function'] ) && $callback['function'][0] instanceof AgreedAmount ) {
+					return $callback['function'][0];
+				}
+			}
+		}
+		$this->fail( 'AgreedAmount is not registered.' );
+	}
+}

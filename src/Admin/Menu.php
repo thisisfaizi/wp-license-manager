@@ -51,6 +51,7 @@ class Menu {
 		add_action( 'admin_post_' . Screens\ApiKeyListTable::REVOKE_ACTION, array( $this, 'handle_revoke_api_key' ) );
 		add_action( 'admin_post_wplm_update_subscription', array( $this, 'handle_update_subscription' ) );
 		add_action( 'admin_post_wplm_save_plan', array( $this, 'handle_save_plan' ) );
+		$this->offer_screen()->register();
 
 		// Tools (Settings → Tools).
 		add_action( 'admin_post_wplm_tool_export_licenses', array( $this, 'handle_tool_export_licenses' ) );
@@ -361,13 +362,13 @@ class Menu {
 
 		$posts = get_posts(
 			array(
-				'post_type'      => $types,
-				'post_status'    => 'any',
-				's'              => $q,
-				'numberposts'    => 10,
-				'orderby'        => 'relevance',
-				'fields'         => 'ids',
-				'no_found_rows'  => true,
+				'post_type'     => $types,
+				'post_status'   => 'any',
+				's'             => $q,
+				'numberposts'   => 10,
+				'orderby'       => 'relevance',
+				'fields'        => 'ids',
+				'no_found_rows' => true,
 			)
 		);
 
@@ -530,6 +531,12 @@ class Menu {
 			),
 			array(
 				'parent'   => 'wplm-dashboard',
+				'title'    => __( 'Offers', 'wp-license-manager' ),
+				'slug'     => 'wplm-offers',
+				'callback' => array( $this, 'page_offers' ),
+			),
+			array(
+				'parent'   => 'wplm-dashboard',
 				'title'    => __( 'Releases', 'wp-license-manager' ),
 				'slug'     => 'wplm-releases',
 				'callback' => array( $this, 'page_releases' ),
@@ -613,10 +620,10 @@ class Menu {
 			'wplm-admin',
 			'wplmAdmin',
 			array(
-				'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
-				'searchNonce' => wp_create_nonce( 'wplm_search_nonce' ),
-				'confirmText' => __( 'Are you sure?', 'wp-license-manager' ),
-				'copiedText'  => __( 'Copied!', 'wp-license-manager' ),
+				'ajaxUrl'       => admin_url( 'admin-ajax.php' ),
+				'searchNonce'   => wp_create_nonce( 'wplm_search_nonce' ),
+				'confirmText'   => __( 'Are you sure?', 'wp-license-manager' ),
+				'copiedText'    => __( 'Copied!', 'wp-license-manager' ),
 				'rerollWarning' => __( 'Re-rolling the keypair will invalidate all previously signed license tokens. Are you sure?', 'wp-license-manager' ),
 			)
 		);
@@ -701,6 +708,19 @@ class Menu {
 			$this->container->make( \WPLM\Repositories\GeneratorRepository::class ),
 			$this->container->make( \WPLM\Licensing\ProfileRegistry::class )
 		) )->render_page();
+	}
+
+	/** The Offers screen (1.5.0). */
+	private function offer_screen(): Screens\OfferScreen {
+		return new Screens\OfferScreen(
+			$this->container->make( \WPLM\Services\OfferService::class ),
+			$this->container->make( \WPLM\Services\PlanService::class )
+		);
+	}
+
+	/** Render License Manager → Offers. */
+	public function page_offers(): void {
+		$this->offer_screen()->render_page();
 	}
 
 	/** Handle the save-plan admin-post action (plan fields + packages). */
