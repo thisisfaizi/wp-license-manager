@@ -37,7 +37,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Thi
   `wplm_offer_banner_html` let an add-on reword or restyle it.
 - The product form's data gains `sale_by_package` (offer id, name, type, amount, add-ons included,
   end time, list and offer first payment), for storefront scripts that show their own prices.
+- **Public offer routes** for a storefront on another site (read-only, no key needed; they show only
+  what product pages show): `GET /wp-json/wplm/v1/offers` lists the live offers (name, label, type,
+  amount, add-ons included, start and end as Unix time) with every active licence type each sells at
+  and its list and offer prices; `GET /wp-json/wplm/v1/offers/quote?package_id=&extras[id]=qty&cycle=`
+  prices one choice exactly as the cart does. `Cache-Control: public, max-age` is never longer than
+  5 minutes nor past the next start or end of an offer. Browsers on other sites can read them
+  (WordPress's REST CORS headers).
+- **Orders placed over the WooCommerce REST API follow the same rules** (a site that sells through
+  this shop with `POST /wc/v3/orders`): a licence line (`_wplm_package_id`, with its `_wplm_extras`
+  snapshot if any) sent at its list price, or at the offer price, is sold at the offer that applies
+  now and recorded like a checkout line, so it renews at the offer price. A line at any other price is
+  left as sent. With coupons, the better price wins per line (the offer on a tie) and they never
+  combine. A line may carry `_wplm_offer_seen` (the offer id the customer was shown): if that offer
+  no longer applies, the order is refused with 409 `wplm_offer_ended` and nothing is created.
 - Filter `wplm_offers_now` (the time offers are judged at; for tests).
+- The translation template (`languages/wp-license-manager.pot`) is regenerated with every string.
 
 ### Rules
 - **Coupons do not stack with an offer.** Per line, the better price wins: the coupon at list price, or

@@ -101,7 +101,7 @@ WPLM is in **active development**. It is not on WordPress.org yet: install it fr
 - Product panel: assign a license plan to any WooCommerce product
 - Licenses issued when an order is completed, key emailed with the order
 - Plans built at purchase, with package extras on the product page
-- Dated offers (License Manager → Offers): list price struck through, offer banner with countdown, offer price kept on renewals
+- Dated offers (License Manager → Offers): list price struck through, offer banner with countdown, offer price kept on renewals; public read-only `wplm/v1/offers` and `offers/quote` routes for another site's pricing page, and the same rules for orders created over the WooCommerce REST API
 - My Account → Subscriptions and Licenses portals
 - Self-service renewal: one click → checkout → expiry extended
 - Subscription emails (created / renewed / payment failed / cancelled)

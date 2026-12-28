@@ -44,6 +44,9 @@ class OfferCheckout {
 	/** @var bool While a coupon's saving at list price is being worked out, coupons see every line. */
 	private bool $measuring = false;
 
+	/** @var array<int, float> REST order lines sold at an offer in this request (object id => line total). */
+	private static array $rest_lines = array();
+
 	/** @var array<int, true> Lines already noted as not sold at their offer (per request). */
 	private static array $noted = array();
 
@@ -70,6 +73,9 @@ class OfferCheckout {
 		add_filter( 'woocommerce_hidden_order_itemmeta', array( $this, 'hidden_item_meta' ) );
 		add_filter( 'woocommerce_order_item_get_formatted_meta_data', array( $this, 'hide_overridden_offer' ), 10, 2 );
 		add_filter( 'rest_request_before_callbacks', array( $this, 'refuse_rest_request' ), 10, 3 );
+		add_filter( 'woocommerce_rest_pre_insert_shop_order_object', array( $this, 'rest_order' ), 20, 3 );
+		add_action( 'woocommerce_rest_insert_shop_order_object', array( $this, 'rest_order_created' ), 10, 3 );
+		add_action( 'woocommerce_order_before_calculate_totals', array( $this, 'keep_rest_offer_totals' ), 10, 2 );
 	}
 
 	// -------------------------------------------------------------------------
@@ -159,7 +165,10 @@ class OfferCheckout {
 		return array_values(
 			array_filter(
 				$items,
-				static fn( $item ): bool => ! ( is_object( $item ) && is_array( $item->object ?? null ) && is_array( $item->object['wplm_offer'] ?? null ) )
+				static fn( $item ): bool => ! ( is_object( $item ) && (
+					( is_array( $item->object ?? null ) && is_array( $item->object['wplm_offer'] ?? null ) )
+					|| ( ( $item->object ?? null ) instanceof \WC_Order_Item_Product && isset( self::$rest_lines[ spl_object_id( $item->object ) ] ) )
+				) )
 			)
 		);
 	}
@@ -492,6 +501,160 @@ class OfferCheckout {
 		}
 		$order->update_meta_data( '_wplm_offers_counted', '1' );
 		$order->save_meta_data();
+	}
+
+	// -------------------------------------------------------------------------
+	// Orders placed over the REST API (another site's checkout)
+	// -------------------------------------------------------------------------
+
+	/**
+	 * `woocommerce_rest_pre_insert_shop_order_object`: an order created over the WooCommerce REST API
+	 * (for example by another site that sells through this shop) follows the cart's rules. Each licence
+	 * line (`_wplm_package_id`, with its `_wplm_extras` snapshot if any) sent at its list price, or
+	 * already at the offer price, is sold at the offer that applies now and recorded like a checkout
+	 * line, so it renews at the offer price. A line at any other price is left as sent (a negotiated
+	 * price). With coupons, each line gets whichever saves more, the offer winning a tie; the coupons
+	 * then skip the lines sold at the offer, and a line the coupons won is at list price (they never
+	 * combine). Before WooCommerce 8.8 a coupon cannot skip a line, so the coupons win.
+	 *
+	 * Re-checked at creation: a line may carry `_wplm_offer_seen`, the id of the offer the customer was
+	 * shown (from `GET wplm/v1/offers`). If that offer no longer applies to the line, the order is
+	 * refused (409, `wplm_offer_ended`) and nothing is created, so the other site can show the price
+	 * that applies now.
+	 *
+	 * @param mixed            $order    The order (not saved yet).
+	 * @param \WP_REST_Request $request  The request.
+	 * @param bool             $creating Whether it is being created.
+	 * @return mixed The order, or a WP_Error.
+	 */
+	public function rest_order( $order, $request = null, $creating = false ) {
+		if ( ! $creating || ! $order instanceof \WC_Order ) {
+			return $order;
+		}
+		$codes = array();
+		if ( $request instanceof \WP_REST_Request && is_array( $request['coupon_lines'] ) ) {
+			foreach ( $request['coupon_lines'] as $line ) {
+				if ( is_array( $line ) && '' !== (string) ( $line['code'] ?? '' ) ) {
+					$codes[] = wc_format_coupon_code( wc_clean( (string) $line['code'] ) );
+				}
+			}
+		}
+		$saving = null;
+		foreach ( $order->get_items() as $item ) {
+			if ( ! $item instanceof \WC_Order_Item_Product || (int) $item->get_meta( '_wplm_package_id' ) <= 0 ) {
+				continue;
+			}
+			$seen = (int) $item->get_meta( '_wplm_offer_seen' );
+			$item->delete_meta_data( '_wplm_offer_seen' );
+			$terms = $this->line_offer( $item );
+			if ( $seen > 0 && ( null === $terms || (int) $terms['offer_id'] !== $seen ) ) {
+				$offer = $this->offers->repository()->find( $seen );
+				return new \WP_Error(
+					'wplm_offer_ended',
+					sprintf(
+						/* translators: %s: offer name */
+						__( 'The %s has ended, so this is now at its list price. Please check the price and order again.', 'wp-license-manager' ),
+						null !== $offer ? $offer->name : __( 'offer', 'wp-license-manager' )
+					),
+					array( 'status' => 409 )
+				);
+			}
+			if ( null === $terms ) {
+				continue;
+			}
+			$qty   = max( 1, (int) $item->get_quantity() );
+			$list  = (float) $terms['list_first'] * $qty;
+			$offer = (float) $terms['offer_first'] * $qty;
+			$total = (float) $item->get_total();
+			if ( abs( $total - $list ) > 0.005 && abs( $total - $offer ) > 0.005 ) {
+				continue; // A price of its own: left as sent.
+			}
+			if ( array() !== $codes ) {
+				$saving = $saving ?? $this->coupon_savings( $order, $codes );
+				if ( ! self::can_skip_lines() || ( $saving[ spl_object_id( $item ) ] ?? 0.0 ) > $list - $offer + 0.00001 ) {
+					$item->set_total( (string) $list ); // The coupons save more on it: at list price, for them.
+					$item->set_subtotal( (string) $list );
+					continue;
+				}
+			}
+			$item->set_total( (string) $offer );
+			$item->set_subtotal( (string) $offer );
+			self::record( $item, $terms, $order );
+			self::$rest_lines[ spl_object_id( $item ) ] = $offer;
+		}
+		return $order;
+	}
+
+	/**
+	 * What the coupons would take off each line of an order at the prices sent, measured on a copy.
+	 *
+	 * @param \WC_Order $order The order.
+	 * @param string[]  $codes Coupon codes.
+	 * @return array<int, float> Line object id => saving.
+	 */
+	private function coupon_savings( \WC_Order $order, array $codes ): array {
+		$probe = new \WC_Order();
+		$probe->set_currency( $order->get_currency() );
+		$probe->set_billing_email( $order->get_billing_email() );
+		$map = array();
+		$n   = 0;
+		foreach ( $order->get_items() as $item ) {
+			$copy = clone $item;
+			$copy->set_id( ++$n );
+			$probe->add_item( $copy );
+			$map[ $n ] = spl_object_id( $item );
+		}
+		$discounts = new \WC_Discounts( $probe );
+		foreach ( $codes as $code ) {
+			$coupon = new \WC_Coupon( $code );
+			if ( $coupon->get_id() > 0 ) {
+				$discounts->apply_coupon( $coupon, false );
+			}
+		}
+		$out = array();
+		foreach ( $discounts->get_discounts_by_item() as $key => $amount ) {
+			if ( isset( $map[ (int) $key ] ) ) {
+				$out[ $map[ (int) $key ] ] = (float) $amount;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * `woocommerce_order_before_calculate_totals`: WooCommerce resets each line to its subtotal before
+	 * it applies coupons; a REST order's line sold at an offer keeps the offer price.
+	 *
+	 * @param mixed $and_taxes Whether taxes are recalculated.
+	 * @param mixed $order     The order.
+	 * @return void
+	 */
+	public function keep_rest_offer_totals( $and_taxes, $order = null ): void {
+		unset( $and_taxes );
+		if ( array() === self::$rest_lines || ! $order instanceof \WC_Order ) {
+			return;
+		}
+		foreach ( $order->get_items() as $item ) {
+			$id = spl_object_id( $item );
+			if ( isset( self::$rest_lines[ $id ] ) ) {
+				$item->set_total( (string) self::$rest_lines[ $id ] );
+			}
+		}
+	}
+
+	/**
+	 * `woocommerce_rest_insert_shop_order_object`: count an offer's use once the order exists.
+	 *
+	 * @param mixed $order    The order.
+	 * @param mixed $request  The request.
+	 * @param bool  $creating Whether it was created.
+	 * @return void
+	 */
+	public function rest_order_created( $order, $request = null, $creating = false ): void {
+		unset( $request );
+		self::$rest_lines = array();
+		if ( $creating ) {
+			$this->count_uses( $order );
+		}
 	}
 
 	// -------------------------------------------------------------------------

@@ -932,6 +932,163 @@ class OffersTest extends TestCase {
 		$this->assertStringContainsString( 'value="15"', $again );
 	}
 
+	// ---------------------------------------------------------------------------------------------
+	// Another site: the public offer routes, and orders placed over the REST API
+	// ---------------------------------------------------------------------------------------------
+
+	public function test_the_public_offers_route_lists_live_offers_with_prices_and_cache_headers(): void {
+		wp_set_current_user( 0 );
+		$empty = rest_do_request( new \WP_REST_Request( 'GET', '/wplm/v1/offers' ) );
+		$this->assertSame( 200, $empty->get_status(), 'Public.' );
+		$this->assertSame( array(), $empty->get_data()['offers'] );
+
+		$offer = $this->offer();
+		$res   = rest_do_request( new \WP_REST_Request( 'GET', '/wplm/v1/offers' ) );
+		$data  = $res->get_data();
+		$this->assertSame( self::T, $data['now'] );
+		$this->assertCount( 1, $data['offers'] );
+		$this->assertSame( 'Ramazan Offer', $data['offers'][0]['name'] );
+		$this->assertSame( $offer->ends_ts(), $data['offers'][0]['ends_at'] );
+		$this->assertSame( '30%', $data['offers'][0]['label'] );
+		$byname = array();
+		foreach ( $data['offers'][0]['packages'] as $p ) {
+			$byname[ $p['package_name'] ] = $p;
+		}
+		$this->assertSame( 50000.0, $byname['Yearly']['list_first'] );
+		$this->assertSame( 35000.0, $byname['Yearly']['offer_first'] );
+		$this->assertSame( 'year', $byname['Yearly']['billing'] );
+		$this->assertSame( 'lifetime', $byname['Lifetime']['billing'] );
+		$this->assertSame( 5500.0, $byname['Yearly with fee']['offer_first'], 'Fee in full + 3,500.' );
+		$this->assertSame( 'public, max-age=300', $res->get_headers()['Cache-Control'] );
+
+		$this->now = $offer->ends_ts() - 42;
+		$near      = rest_do_request( new \WP_REST_Request( 'GET', '/wplm/v1/offers' ) );
+		$this->assertSame( 'public, max-age=42', $near->get_headers()['Cache-Control'], 'Never cached past the end.' );
+		$this->now = $offer->ends_ts();
+		$this->assertSame( array(), rest_do_request( new \WP_REST_Request( 'GET', '/wplm/v1/offers' ) )->get_data()['offers'], 'Over.' );
+
+		$this->offer(
+			array(
+				'name'      => 'Year-end Offer',
+				'starts_at' => $this->local( $this->now + 90 ),
+				'ends_at'   => $this->local( $this->now + DAY_IN_SECONDS ),
+			)
+		);
+		$soon = rest_do_request( new \WP_REST_Request( 'GET', '/wplm/v1/offers' ) );
+		$this->assertSame( array(), $soon->get_data()['offers'], 'Not started.' );
+		$this->assertSame( 'public, max-age=90', $soon->get_headers()['Cache-Control'], 'Never cached past the next start.' );
+	}
+
+	public function test_the_quote_route_prices_a_choice_exactly_as_the_cart(): void {
+		$this->offer_extras();
+		$this->offer( array( 'discount_type' => 'fixed', 'amount' => '15000' ) );
+		wp_set_current_user( 0 );
+		$req = new \WP_REST_Request( 'GET', '/wplm/v1/offers/quote' );
+		$req->set_query_params(
+			array(
+				'package_id' => $this->package( 'Monthly' )->id,
+				'extras'     => array( 'module:factory' => 1, 'module:pos' => 1 ),
+			)
+		);
+		$q = rest_do_request( $req )->get_data();
+		$this->assertSame( 53000.0, $q['list_first'] );
+		$this->assertSame( 38000.0, $q['first'] );
+		$this->assertSame( array( 1075.0, 1075.0 ), $q['extras'] );
+		$this->assertSame( 'Ramazan Offer', $q['offer']['name'] );
+
+		$this->cart( 'Monthly', 0, array( 'wplm_extras' => array( 'module:factory' => '1', 'module:pos' => '1' ) ) );
+		$this->assertEqualsWithDelta( $q['first'], (float) WC()->cart->get_total( 'edit' ), 0.001, 'The cart charges what the quote said.' );
+
+		$bad = new \WP_REST_Request( 'GET', '/wplm/v1/offers/quote' );
+		$bad->set_query_params( array( 'package_id' => 999999 ) );
+		$this->assertSame( 404, rest_do_request( $bad )->get_status() );
+	}
+
+	/** Create an order over the WooCommerce REST API, as a selling site's server does. */
+	private function rest_order( string $package, array $line_meta = array(), ?float $total = null, array $more = array() ): \WP_REST_Response {
+		wp_set_current_user( $this->admin );
+		$pkg  = $this->package( $package );
+		$meta = array( array( 'key' => '_wplm_package_id', 'value' => (string) $pkg->id ) );
+		foreach ( $line_meta as $k => $v ) {
+			$meta[] = array( 'key' => $k, 'value' => (string) $v );
+		}
+		$list = $pkg->is_recurring() ? (float) $pkg->signup_fee + ( $pkg->trial_days > 0 ? 0 : (float) $pkg->price ) : (float) $pkg->price;
+		$req  = new \WP_REST_Request( 'POST', '/wc/v3/orders' );
+		$req->set_header( 'Content-Type', 'application/json' );
+		$req->set_body(
+			(string) wp_json_encode(
+				$more + array(
+					'customer_id'    => $this->create_customer(),
+					'payment_method' => 'bacs',
+					'status'         => 'on-hold',
+					'billing'        => array( 'email' => 'buyer@example.org' ),
+					'line_items'     => array(
+						array(
+							'product_id' => $this->product->get_id(),
+							'quantity'   => 1,
+							'subtotal'   => (string) ( $total ?? $list ),
+							'total'      => (string) ( $total ?? $list ),
+							'meta_data'  => $meta,
+						),
+					),
+				)
+			)
+		);
+		return rest_do_request( $req );
+	}
+
+	public function test_an_order_placed_over_the_rest_api_gets_the_offer_and_renews_at_it(): void {
+		$offer = $this->offer();
+		$res   = $this->rest_order( 'Yearly', array( '_wplm_offer_seen' => $offer->id ) );
+		$this->assertSame( 201, $res->get_status(), (string) wp_json_encode( $res->get_data() ) );
+		$order = wc_get_order( (int) $res->get_data()['id'] );
+		$this->assertEqualsWithDelta( 35000.0, (float) $order->get_total(), 0.001, 'Sent at list price, sold at the offer.' );
+		$this->assertEqualsWithDelta( 15000.0, (float) $order->get_discount_total(), 0.001 );
+		$item = $this->line( $order );
+		$this->assertSame( (string) $offer->id, (string) $item->get_meta( OfferService::META_ID ) );
+		$this->assertSame( '', (string) $item->get_meta( '_wplm_offer_seen' ), 'Not kept.' );
+		$this->make( OfferRepository::class )->flush();
+		$this->assertSame( 1, $this->make( OfferRepository::class )->find( $offer->id )->uses );
+		$this->assertSame( 'List price:', $order->get_order_item_totals()['cart_subtotal']['label'] );
+		$this->assertEqualsWithDelta( 35000.0, $this->subscription( $this->complete( $order ) )->recurring_total, 0.001, 'Renews at the offer price.' );
+	}
+
+	public function test_a_rest_order_for_an_offer_that_has_ended_is_refused_and_nothing_is_created(): void {
+		$offer     = $this->offer();
+		$this->now = $offer->ends_ts();
+		$before    = count( wc_get_orders( array( 'limit' => -1, 'return' => 'ids' ) ) );
+		$res       = $this->rest_order( 'Yearly', array( '_wplm_offer_seen' => $offer->id ) );
+		$this->assertSame( 409, $res->get_status() );
+		$this->assertSame( 'wplm_offer_ended', $res->get_data()['code'] );
+		$this->assertStringContainsString( 'The Ramazan Offer has ended', $res->get_data()['message'] );
+		$this->assertSame( $before, count( wc_get_orders( array( 'limit' => -1, 'return' => 'ids' ) ) ), 'No order.' );
+
+		$plain = $this->rest_order( 'Yearly' );
+		$this->assertSame( 201, $plain->get_status(), 'Without a seen offer: list price.' );
+		$this->assertEqualsWithDelta( 50000.0, (float) wc_get_order( (int) $plain->get_data()['id'] )->get_total(), 0.001 );
+	}
+
+	public function test_a_rest_order_at_its_own_price_is_left_and_a_coupon_never_combines_with_the_offer(): void {
+		$offer = $this->offer();
+		$own = $this->rest_order( 'Yearly', array(), 20000.0 );
+		$this->assertEqualsWithDelta( 20000.0, (float) wc_get_order( (int) $own->get_data()['id'] )->get_total(), 0.001, 'A negotiated price is left as sent.' );
+		$this->assertSame( '', (string) $this->line( wc_get_order( (int) $own->get_data()['id'] ) )->get_meta( OfferService::META_ID ) );
+
+		$this->coupon( 'save10', 'percent', 10 );
+		$coupon = $this->rest_order( 'Yearly', array(), null, array( 'coupon_lines' => array( array( 'code' => 'save10' ) ) ) );
+		$this->assertSame( 201, $coupon->get_status(), (string) wp_json_encode( $coupon->get_data() ) );
+		$order = wc_get_order( (int) $coupon->get_data()['id'] );
+		$this->assertSame( (string) $offer->id, (string) $this->line( $order )->get_meta( OfferService::META_ID ), 'The offer saves more: it wins.' );
+		$this->assertEqualsWithDelta( 35000.0, (float) $order->get_total(), 0.001, 'Never both.' );
+
+		$this->coupon( 'save80', 'percent', 80 );
+		$big   = $this->rest_order( 'Yearly', array( '_wplm_offer_seen' => $offer->id ), null, array( 'coupon_lines' => array( array( 'code' => 'save80' ) ) ) );
+		$this->assertSame( 201, $big->get_status(), (string) wp_json_encode( $big->get_data() ) );
+		$order = wc_get_order( (int) $big->get_data()['id'] );
+		$this->assertSame( '', (string) $this->line( $order )->get_meta( OfferService::META_ID ), 'The coupon saves more: no offer.' );
+		$this->assertEqualsWithDelta( 10000.0, (float) $order->get_total(), 0.001, 'Coupon on the list price.' );
+	}
+
 	/** Package extras: two monthly modules on a recurring licence type. */
 	private function offer_extras(): void {
 		add_filter(

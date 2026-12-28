@@ -1,427 +1,5279 @@
 # Copyright (C) 2026 WPLM Contributors
-# This file is distributed under the same license as the WP License Manager plugin.
-# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
-#
-#, fuzzy
+# This file is distributed under the GPL v2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: WP License Manager 1.0.0\n"
-"Report-Msgid-Bugs-To: https://github.com/wplm/wp-license-manager/issues\n"
-"POT-Creation-Date: 2026-06-15T00:00:00+00:00\n"
+"Project-Id-Version: WP License Manager 1.5.0\n"
+"Report-Msgid-Bugs-To: https://github.com/thisisfaizi/wp-license-manager/issues\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"PO-Revision-Date: 2026-MO-DA HO:MI+ZONE\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
-"Language-Team: LANGUAGE <LL@li.org>\n"
-"Language: \n"
-"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
-"X-Generator: WP-CLI i18n 2.x\n"
+"POT-Creation-Date: 2026-12-28T13:03:35+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wp-license-manager\n"
 
 #. Plugin Name of the plugin
+#: wp-license-manager.php
 msgid "WP License Manager"
 msgstr ""
 
+#. Plugin URI of the plugin
+#: wp-license-manager.php
+msgid "https://github.com/thisisfaizi/wp-license-manager"
+msgstr ""
+
 #. Description of the plugin
+#: wp-license-manager.php
 msgid "Industry-grade software licensing for WooCommerce. Issue, validate, activate, monitor, and revoke license keys with a full REST API and native subscription engine."
 msgstr ""
 
+#. Author of the plugin
 #: wp-license-manager.php
-msgid "WP License Manager requires PHP %1$s or higher. You are running PHP %2$s."
+msgid "WPLM Contributors"
 msgstr ""
 
-#: src/Admin/Menu.php
-msgid "License Manager"
+#. Author URI of the plugin
+#: wp-license-manager.php
+msgid "https://github.com/thisisfaizi"
 msgstr ""
 
-#: src/Admin/Menu.php
-msgid "Dashboard"
+#: src/Admin/DuplicateCopyNotice.php:91
+msgid "A second copy of WP License Manager is installed."
 msgstr ""
 
-#: src/Admin/Menu.php
-msgid "Licenses"
+#. translators: 1: plugin folder or file, 2: version
+#: src/Admin/DuplicateCopyNotice.php:95
+#, php-format
+msgid "The copy at wp-content/plugins/%1$s (version %2$s) is not the one in use. Do not use Delete on it: a copy older than 1.3.2 deletes every licence, device, subscription and setting when it is deleted. Deactivate it, then remove it with your host's file manager, FTP or SSH, which does not run its uninstall."
 msgstr ""
 
-#: src/Admin/Menu.php
-msgid "Subscriptions"
+#: src/Admin/DuplicateCopyNotice.php:100
+msgid "Over SSH:"
 msgstr ""
 
-#: src/Admin/Menu.php
-msgid "Devices"
+#: src/Admin/KeyReveal.php:61
+#: src/Admin/KeyReveal.php:79
+msgid "Show"
 msgstr ""
 
-#: src/Admin/Menu.php
-msgid "Generators"
+#: src/Admin/KeyReveal.php:62
+#: src/Admin/KeyReveal.php:81
+#: src/Admin/Screens/ApiKeyListTable.php:220
+#: src/Admin/Screens/ApiKeyListTable.php:227
+msgid "Copy"
 msgstr ""
 
-#: src/Admin/Menu.php
-msgid "Releases"
+#: src/Admin/KeyReveal.php:80
+msgid "Hide"
 msgstr ""
 
-#: src/Admin/Menu.php
-msgid "Webhooks"
+#: src/Admin/KeyReveal.php:82
+#: src/Admin/Screens/EntitlementPanel.php:321
+msgid "Copied"
 msgstr ""
 
-#: src/Admin/Menu.php
-msgid "Blacklist"
+#: src/Admin/LicenceAdminActions.php:109
+#: src/Admin/LicenceAdminActions.php:309
+#: src/Admin/Screens/OfferScreen.php:371
+msgid "Unknown action."
 msgstr ""
 
-#: src/Admin/Menu.php
-msgid "Settings"
+#: src/Admin/LicenceAdminActions.php:112
+#: src/Admin/LicenceAdminActions.php:179
+msgid "That licence no longer exists."
 msgstr ""
 
-#: src/Admin/Menu.php
+#: src/Admin/LicenceAdminActions.php:181
+msgid "Licence saved."
+msgstr ""
+
+#: src/Admin/LicenceAdminActions.php:187
+msgid "Type a licence key, or choose a key generator."
+msgstr ""
+
+#: src/Admin/LicenceAdminActions.php:193
+msgid "Licence created."
+msgstr ""
+
+#: src/Admin/LicenceAdminActions.php:228
+msgid "Line saved."
+msgstr ""
+
+#: src/Admin/LicenceAdminActions.php:233
+msgid "Choose a module or limit."
+msgstr ""
+
+#: src/Admin/LicenceAdminActions.php:245
+msgid "Line added."
+msgstr ""
+
+#. translators: %d: maximum months
+#: src/Admin/LicenceAdminActions.php:260
+#, php-format
+msgid "Extend by 1 to %d months."
+msgstr ""
+
+#. translators: %s: date
+#: src/Admin/LicenceAdminActions.php:272
+#, php-format
+msgid "Paid through %s."
+msgstr ""
+
+#: src/Admin/LicenceAdminActions.php:285
+msgid "Line removed."
+msgstr ""
+
+#: src/Admin/LicenceAdminActions.php:304
+msgid "Licence suspended. Its computers become read-only at their next check-in."
+msgstr ""
+
+#: src/Admin/LicenceAdminActions.php:305
+msgid "Licence reinstated. Its computers unlock at their next check-in."
+msgstr ""
+
+#: src/Admin/LicenceAdminActions.php:306
+msgid "Licence revoked. Its computers were deactivated."
+msgstr ""
+
+#: src/Admin/LicenceAdminActions.php:314
+msgid "Write a note saying why. It is kept in the licence log."
+msgstr ""
+
+#: src/Admin/LicenceAdminActions.php:394
+msgid "That computer is not on this licence."
+msgstr ""
+
+#. translators: %s: date
+#: src/Admin/LicenceAdminActions.php:404
+#, php-format
+msgid "Offline code issued. The computer works without checking in until %s."
+msgstr ""
+
+#: src/Admin/LicenceAdminActions.php:421
+msgid "Only an entitlement licence has a move limit."
+msgstr ""
+
+#: src/Admin/LicenceAdminActions.php:424
+msgid "Moves reset. The customer can move the licence again."
+msgstr ""
+
+#: src/Admin/LicenceAdminActions.php:439
+msgid "That line is not on this licence."
+msgstr ""
+
+#: src/Admin/Menu.php:72
+#: src/Admin/Menu.php:300
+#: src/Admin/Menu.php:325
+#: src/Admin/Menu.php:730
+#: src/Admin/Menu.php:795
+#: src/Admin/Menu.php:831
+#: src/Admin/Menu.php:878
+#: src/Admin/Menu.php:950
+#: src/Admin/Menu.php:983
+#: src/Admin/Menu.php:1012
+#: src/Admin/Menu.php:1026
+#: src/Admin/Screens/OfferScreen.php:55
+#: src/Admin/Screens/OfferScreen.php:333
+#: src/Admin/Screens/OfferScreen.php:368
+#: src/Admin/Screens/SubscriptionListTable.php:733
 msgid "You do not have permission to do this."
 msgstr ""
 
-#: src/Admin/Settings/SettingsPage.php
-msgid "General"
+#: src/Admin/Menu.php:484
+#: src/Admin/Menu.php:485
+msgid "License Manager"
 msgstr ""
 
-#: src/Admin/Settings/SettingsPage.php
-msgid "Security"
+#: src/Admin/Menu.php:498
+msgid "Dashboard"
 msgstr ""
 
-#: src/Admin/Settings/SettingsPage.php
-msgid "Activation"
+#: src/Admin/Menu.php:504
+#: src/Admin/Screens/LicenseListTable.php:563
+#: src/Integrations/WooCommerce/MyAccountSubscriptions.php:47
+msgid "Licenses"
 msgstr ""
 
-#: src/Admin/Settings/SettingsPage.php
-msgid "Monitoring"
+#: src/Admin/Menu.php:510
+#: src/Admin/Screens/SubscriptionListTable.php:314
+#: src/Admin/Settings/SettingsPage.php:279
+#: src/Integrations/WooCommerce/MyAccountSubscriptions.php:48
+msgid "Subscriptions"
 msgstr ""
 
-#: src/Admin/Settings/SettingsPage.php
-msgid "Dunning"
+#: src/Admin/Menu.php:516
+#: src/Admin/Screens/DeviceListTable.php:322
+#: src/Integrations/LicenseShortcode.php:171
+msgid "Devices"
 msgstr ""
 
-#: src/Cron/Scheduler.php
-msgid "Every 5 Minutes (WPLM)"
+#: src/Admin/Menu.php:522
+#: src/Admin/Screens/GeneratorListTable.php:215
+msgid "Generators"
 msgstr ""
 
-#: src/Integrations/WooCommerce/MyAccountSubscriptions.php
-msgid "My Licenses"
+#: src/Admin/Menu.php:528
+msgid "Plans"
 msgstr ""
 
-#: src/Integrations/WooCommerce/MyAccountSubscriptions.php
-msgid "My Subscriptions"
+#: src/Admin/Menu.php:534
+#: src/Admin/Screens/OfferScreen.php:75
+msgid "Offers"
 msgstr ""
 
-#: src/Integrations/WooCommerce/ProductPanel.php
-msgid "License Data"
+#: src/Admin/Menu.php:540
+#: src/Admin/Screens/ReleaseListTable.php:274
+msgid "Releases"
 msgstr ""
 
-#: src/Integrations/WooCommerce/ProductPanel.php
-msgid "Enable Licensing"
+#: src/Admin/Menu.php:546
+#: src/Admin/Screens/WebhookListTable.php:245
+msgid "Webhooks"
 msgstr ""
 
-#: src/Integrations/WooCommerce/SubscriptionProductType.php
-msgid "WPLM Subscription"
+#: src/Admin/Menu.php:552
+#: src/Admin/Screens/BlacklistTable.php:239
+msgid "Blacklist"
 msgstr ""
 
-#: src/Integrations/WooCommerce/SubscriptionProductType.php
-msgid "WPLM Variable Subscription"
+#: src/Admin/Menu.php:558
+#: src/Admin/Screens/ApiKeyListTable.php:189
+msgid "API Keys"
 msgstr ""
 
-#: src/Integrations/WooCommerce/SubscriptionProductType.php
-msgid "Recurring Price"
+#: src/Admin/Menu.php:564
+msgid "Settings"
 msgstr ""
 
-#: src/Integrations/WooCommerce/SubscriptionProductType.php
-msgid "Amount charged each billing cycle."
+#: src/Admin/Menu.php:625
+msgid "Are you sure?"
 msgstr ""
 
-#: src/Integrations/WooCommerce/SubscriptionProductType.php
-msgid "Billing Period"
+#: src/Admin/Menu.php:626
+msgid "Copied!"
 msgstr ""
 
-#: src/Integrations/WooCommerce/SubscriptionProductType.php
-msgid "How often the customer is charged."
+#: src/Admin/Menu.php:627
+msgid "Re-rolling the keypair will invalidate all previously signed license tokens. Are you sure?"
 msgstr ""
 
-#: src/Integrations/WooCommerce/SubscriptionProductType.php
-msgid "Daily"
+#: src/Admin/PlanAdminActions.php:57
+msgid "Give the plan a name."
 msgstr ""
 
-#: src/Integrations/WooCommerce/SubscriptionProductType.php
-msgid "Weekly"
+#. translators: %s: profile code
+#: src/Admin/PlanAdminActions.php:62
+#, php-format
+msgid "Unknown licence type \"%s\"."
 msgstr ""
 
-#: src/Integrations/WooCommerce/SubscriptionProductType.php
-msgid "Monthly"
+#: src/Admin/PlanAdminActions.php:67
+msgid "An add-on plan adds modules and limits to a customer's existing licence, so it needs a licence type with modules and limits. Choose one, or choose \"This plan sells a licence\"."
 msgstr ""
 
-#: src/Integrations/WooCommerce/SubscriptionProductType.php
-msgid "Yearly"
+#. translators: 1: licence type name, 2: reason
+#. translators: 1: add-on name, 2: reason
+#. translators: 1: product name, 2: reason
+#: src/Admin/PlanAdminActions.php:94
+#: src/Integrations/WooCommerce/PlanCheckout.php:1051
+#: src/Integrations/WooCommerce/PlanCheckout.php:1536
+#: src/Integrations/WooCommerce/PlanCheckout.php:2858
+#, php-format
+msgid "%1$s: %2$s"
 msgstr ""
 
-#: src/Integrations/WooCommerce/SubscriptionProductType.php
-msgid "Billing Interval"
+#. translators: 1: licence type name, 2: base module name
+#: src/Admin/PlanAdminActions.php:104
+#, php-format
+msgid "%1$s grants %2$s. An add-on is added to a licence that already has %2$s; %2$s belongs on the plan that sells the licence."
 msgstr ""
 
-#: src/Integrations/WooCommerce/SubscriptionProductType.php
-msgid "Charge every N periods, e.g. 3 = every 3 months."
+#. translators: 1: base module name, 2: product name
+#: src/Admin/PlanAdminActions.php:113
+#, php-format
+msgid "No licence type in this plan grants %1$s. That is right for an add-on plan, but a customer who buys only this plan cannot use %2$s."
 msgstr ""
 
-#: src/Integrations/WooCommerce/SubscriptionProductType.php
-msgid "Sign-up Fee"
+#: src/Admin/PlanAdminActions.php:122
+msgid "This add-on plan has no add-on types, and no active plugin prices add-ons (the wplm_package_extras filter), so its products cannot be bought yet."
 msgstr ""
 
-#: src/Integrations/WooCommerce/SubscriptionProductType.php
-msgid "One-time fee charged on first order only. Leave blank for none."
+#: src/Admin/PlanAdminActions.php:144
+#: src/Admin/PlanAdminActions.php:197
+#: src/Admin/Screens/PlanListTable.php:176
+msgid "Plan saved."
 msgstr ""
 
-#: src/Integrations/WooCommerce/SubscriptionProductType.php
-msgid "Free Trial Days"
+#: src/Admin/PlanAdminActions.php:175
+msgid "A plan built at purchase writes modules and limits onto the licence, so it needs a licence type with modules and limits. Choose one, or choose another kind of plan."
 msgstr ""
 
-#: src/Integrations/WooCommerce/SubscriptionProductType.php
-msgid "Number of free trial days before first charge. 0 = no trial."
+#: src/Admin/PlanAdminActions.php:195
+msgid "No active plugin builds packages for this plan (the wplm_dynamic_package filter), so its products cannot be bought yet."
 msgstr ""
 
-#: src/Integrations/WooCommerce/SubscriptionProductType.php
-msgid "Subscription Length (cycles)"
+#. translators: %s: licence type name
+#: src/Admin/PlanAdminActions.php:213
+#, php-format
+msgid "%s: One-time needs \"Valid for (days)\"; blank grants for life — choose Lifetime instead."
 msgstr ""
 
-#: src/Integrations/WooCommerce/SubscriptionProductType.php
-msgid "Maximum number of billing cycles. 0 = until cancelled."
+#: src/Admin/Screens/ApiKeyListTable.php:63
+msgid "Read"
 msgstr ""
 
-#: src/Integrations/WooCommerce/SubscriptionProductType.php
-msgid "One per customer"
+#: src/Admin/Screens/ApiKeyListTable.php:64
+msgid "Write"
 msgstr ""
 
-#: src/Integrations/WooCommerce/SubscriptionProductType.php
-msgid "Prevent customers from purchasing this subscription more than once."
+#: src/Admin/Screens/ApiKeyListTable.php:65
+msgid "Read and write"
 msgstr ""
 
-#: src/Integrations/Qr/QrGenerator.php
-msgid "License QR Code"
+#: src/Admin/Screens/ApiKeyListTable.php:75
+#: src/Admin/Screens/ApiKeyListTable.php:243
+#: src/Admin/Screens/PlanListTable.php:220
+msgid "Description"
 msgstr ""
 
-#: src/Rest/Controllers/ApiKeysController.php
-msgid "API key not found."
+#: src/Admin/Screens/ApiKeyListTable.php:76
+msgid "Consumer key ends in"
 msgstr ""
 
-#: src/Rest/Controllers/ApiKeysController.php
-msgid "Failed to create API key."
+#: src/Admin/Screens/ApiKeyListTable.php:77
+#: src/Admin/Screens/ApiKeyListTable.php:250
+msgid "Permissions"
 msgstr ""
 
-#: src/Rest/Controllers/LicensesController.php
-msgid "Either key_string or a valid generator_id is required."
+#: src/Admin/Screens/ApiKeyListTable.php:78
+#: src/Admin/Screens/ApiKeyListTable.php:261
+msgid "Owner"
 msgstr ""
 
-#: src/Rest/Controllers/LicensesController.php
-msgid "No updatable fields provided."
+#: src/Admin/Screens/ApiKeyListTable.php:79
+msgid "Last used"
 msgstr ""
 
-#: src/Rest/Controllers/LicensesController.php
-msgid "License not found."
+#: src/Admin/Screens/ApiKeyListTable.php:80
+#: src/Admin/Screens/GeneratorListTable.php:53
+#: src/Admin/Screens/LicenseListTable.php:81
+#: src/Admin/Screens/SubscriptionListTable.php:83
+#: src/Admin/Screens/SubscriptionListTable.php:515
+msgid "Created"
 msgstr ""
 
-#: src/Rest/Controllers/LicensesController.php
-msgid "Failed to delete license."
+#: src/Admin/Screens/ApiKeyListTable.php:102
+msgid "Deleted user"
 msgstr ""
 
-#: src/Rest/Controllers/LicensesController.php
-msgid "expires_at is required."
-msgstr ""
-
-#: src/Rest/Controllers/LicensesController.php
-msgid "Pass confirm: true to permanently terminate a license."
-msgstr ""
-
-#: src/Rest/Controllers/WebhooksController.php
-msgid "Webhook not found."
-msgstr ""
-
-#: src/Rest/Controllers/WebhooksController.php
-msgid "No valid events provided. See /api-keys endpoint for allowed event names."
-msgstr ""
-
-#: src/Rest/Controllers/WebhooksController.php
-msgid "Failed to create webhook."
-msgstr ""
-
-#: templates/myaccount/wplm-licenses.php
-msgid "License Key"
-msgstr ""
-
-#: templates/myaccount/wplm-licenses.php
-msgid "Status"
-msgstr ""
-
-#: templates/myaccount/wplm-licenses.php
-msgid "Activations"
-msgstr ""
-
-#: templates/myaccount/wplm-licenses.php
-msgid "Expires"
-msgstr ""
-
-#: templates/myaccount/wplm-licenses.php
-msgid "Actions"
-msgstr ""
-
-#: templates/myaccount/wplm-licenses.php
-msgid "You have no license keys yet. Purchase a licensed product to get started."
-msgstr ""
-
-#: templates/myaccount/wplm-licenses.php
+#: src/Admin/Screens/ApiKeyListTable.php:105
+#: src/Admin/Screens/LicenseListTable.php:190
+#: templates/myaccount/wplm-licenses.php:69
 msgid "Never"
 msgstr ""
 
-#: templates/myaccount/wplm-licenses.php
-msgid "View Devices"
+#: src/Admin/Screens/ApiKeyListTable.php:122
+msgid "(no description)"
 msgstr ""
 
-#: templates/myaccount/wplm-subscriptions.php
-#: templates/emails/subscription-created.php
-msgid "Manage Subscriptions"
+#: src/Admin/Screens/ApiKeyListTable.php:128
+msgid "Revoke this key? Apps using it stop working at once."
 msgstr ""
 
-#: templates/myaccount/wplm-subscriptions.php
-msgid "#"
+#: src/Admin/Screens/ApiKeyListTable.php:129
+#: src/Admin/Screens/DeviceListTable.php:82
+#: src/Admin/Screens/DeviceListTable.php:178
+#: src/Admin/Screens/EntitlementPanel.php:447
+#: src/Admin/Screens/LicenseListTable.php:117
+#: src/Admin/Screens/LicenseListTable.php:236
+#: src/Integrations/WooCommerce/OrderMetaBox.php:178
+msgid "Revoke"
 msgstr ""
 
-#: templates/myaccount/wplm-subscriptions.php
-msgid "Amount"
+#: src/Admin/Screens/ApiKeyListTable.php:155
+msgid "No API keys yet. Create one above to call the management API."
 msgstr ""
 
-#: templates/myaccount/wplm-subscriptions.php
-msgid "Next Payment"
+#: src/Admin/Screens/ApiKeyListTable.php:182
+#: src/Admin/Screens/BlacklistTable.php:208
+#: src/Admin/Screens/DashboardScreen.php:44
+#: src/Admin/Screens/DeviceListTable.php:265
+#: src/Admin/Screens/GeneratorListTable.php:176
+#: src/Admin/Screens/LicenseListTable.php:509
+#: src/Admin/Screens/LicenseListTable.php:589
+#: src/Admin/Screens/ReleaseListTable.php:235
+#: src/Admin/Screens/SubscriptionListTable.php:271
+#: src/Admin/Screens/WebhookListTable.php:187
+#: src/Admin/Settings/SettingsPage.php:780
+msgid "You do not have sufficient permissions to access this page."
 msgstr ""
 
-#: templates/myaccount/wplm-subscriptions.php
-msgid "You have no active subscriptions."
+#. translators: %s: REST base URL, e.g. https://example.com/wp-json/wplm/v1
+#: src/Admin/Screens/ApiKeyListTable.php:203
+#, php-format
+msgid "Keys authenticate calls to the management API at %s with HTTP Basic auth: the consumer key is the username and the consumer secret is the password. A key works only on these routes, not on the rest of the WordPress API. Client apps do not need a key to validate or activate a license."
 msgstr ""
 
-#: templates/myaccount/wplm-subscriptions.php
-msgid "Pause"
+#: src/Admin/Screens/ApiKeyListTable.php:212
+msgid "Your new API key"
 msgstr ""
 
-#: templates/myaccount/wplm-subscriptions.php
-msgid "Cancel"
+#: src/Admin/Screens/ApiKeyListTable.php:213
+msgid "Copy the consumer secret now. It is stored only as a hash and cannot be shown again."
 msgstr ""
 
-#: templates/myaccount/wplm-subscriptions.php
-msgid "Resume"
+#: src/Admin/Screens/ApiKeyListTable.php:217
+msgid "Consumer key"
 msgstr ""
 
-#: templates/emails/subscription-created.php
-msgid "Subscription ID"
+#: src/Admin/Screens/ApiKeyListTable.php:224
+msgid "Consumer secret"
 msgstr ""
 
-#: templates/emails/subscription-created.php
-#: templates/emails/subscription-cancelled.php
-msgid "Status"
+#: src/Admin/Screens/ApiKeyListTable.php:237
+#: src/Admin/Screens/ApiKeyListTable.php:266
+msgid "Create API Key"
 msgstr ""
 
-#: templates/emails/subscription-created.php
-msgid "Trial Ends"
+#: src/Admin/Screens/ApiKeyListTable.php:246
+msgid "Where the key is used, e.g. \"Billing server\"."
 msgstr ""
 
-#: templates/emails/subscription-created.php
+#: src/Admin/Screens/ApiKeyListTable.php:257
+msgid "Read lists and fetches. Write creates, changes and deletes. Most integrations need read and write."
+msgstr ""
+
+#: src/Admin/Screens/BlacklistTable.php:33
+#: src/Admin/Screens/LicenseListTable.php:74
+#: templates/emails/subscription-created.php:69
+#: templates/myaccount/wplm-licenses.php:26
 msgid "License Key"
 msgstr ""
 
-#: templates/emails/renewal-processed.php
-msgid "Amount Charged"
+#: src/Admin/Screens/BlacklistTable.php:34
+#: src/Admin/Screens/DeviceListTable.php:64
+msgid "Fingerprint"
 msgstr ""
 
-#: templates/emails/renewal-processed.php
+#: src/Admin/Screens/BlacklistTable.php:35
+#: src/Admin/Screens/DeviceListTable.php:65
+msgid "IP Address"
+msgstr ""
+
+#: src/Admin/Screens/BlacklistTable.php:36
+#: src/Admin/Screens/WebhookListTable.php:394
+msgid "Email"
+msgstr ""
+
+#: src/Admin/Screens/BlacklistTable.php:61
+#: src/Admin/Screens/BlacklistTable.php:266
+#: src/Admin/Screens/PlanListTable.php:403
+#: src/Admin/Screens/SubscriptionListTable.php:655
+msgid "Type"
+msgstr ""
+
+#: src/Admin/Screens/BlacklistTable.php:62
+#: src/Admin/Screens/BlacklistTable.php:276
+msgid "Value"
+msgstr ""
+
+#: src/Admin/Screens/BlacklistTable.php:63
+#: src/Admin/Screens/BlacklistTable.php:283
+msgid "Reason"
+msgstr ""
+
+#: src/Admin/Screens/BlacklistTable.php:64
+msgid "Added"
+msgstr ""
+
+#: src/Admin/Screens/BlacklistTable.php:77
+msgid "Remove from Blacklist"
+msgstr ""
+
+#: src/Admin/Screens/BlacklistTable.php:132
+msgid "Remove this entry from the blacklist?"
+msgstr ""
+
+#: src/Admin/Screens/BlacklistTable.php:133
+#: src/Admin/Screens/EntitlementPanel.php:279
+#: src/Admin/Screens/PlanListTable.php:523
+msgid "Remove"
+msgstr ""
+
+#: src/Admin/Screens/BlacklistTable.php:190
+msgid "All types"
+msgstr ""
+
+#: src/Admin/Screens/BlacklistTable.php:197
+#: src/Admin/Screens/DeviceListTable.php:254
+#: src/Admin/Screens/LicenseListTable.php:478
+#: src/Admin/Screens/ReleaseListTable.php:224
+#: src/Admin/Screens/SubscriptionListTable.php:260
+msgid "Filter"
+msgstr ""
+
+#: src/Admin/Screens/BlacklistTable.php:246
+msgid "Entry added to blacklist."
+msgstr ""
+
+#: src/Admin/Screens/BlacklistTable.php:251
+msgid "Entry removed from blacklist."
+msgstr ""
+
+#: src/Admin/Screens/BlacklistTable.php:259
+#: src/Admin/Screens/BlacklistTable.php:291
+msgid "Add to Blacklist"
+msgstr ""
+
+#: src/Admin/Screens/BlacklistTable.php:279
+msgid "The key string, HMAC fingerprint, IP address, or email to block."
+msgstr ""
+
+#: src/Admin/Screens/BlacklistTable.php:286
+msgid "Optional note for audit purposes."
+msgstr ""
+
+#: src/Admin/Screens/DashboardScreen.php:48
+msgid "License Manager Dashboard"
+msgstr ""
+
+#: src/Admin/Screens/DashboardScreen.php:77
+msgid "Seat Utilization"
+msgstr ""
+
+#: src/Admin/Screens/DashboardScreen.php:80
+msgid "Active seats:"
+msgstr ""
+
+#: src/Admin/Screens/DashboardScreen.php:84
+msgid "Total capacity:"
+msgstr ""
+
+#: src/Admin/Screens/DashboardScreen.php:88
+msgid "Utilization:"
+msgstr ""
+
+#. translators: %s is a percentage value such as 42.50.
+#: src/Admin/Screens/DashboardScreen.php:91
+#, php-format
+msgid "%s%%"
+msgstr ""
+
+#: src/Admin/Screens/DashboardScreen.php:115
+#: src/Admin/Screens/EntitlementPanel.php:405
+#: src/Admin/Screens/LicenseListTable.php:37
+#: src/Admin/Screens/SubscriptionListTable.php:41
+#: src/Integrations/LicenseShortcode.php:129
+#: src/Integrations/WooCommerce/OrderMetaBox.php:141
+#: src/Models/License.php:106
+#: src/Models/Subscription.php:91
+msgid "Pending"
+msgstr ""
+
+#: src/Admin/Screens/DashboardScreen.php:116
+#: src/Admin/Screens/DeviceListTable.php:33
+#: src/Admin/Screens/EntitlementPanel.php:406
+#: src/Admin/Screens/EntitlementPanel.php:559
+#: src/Admin/Screens/LicenseListTable.php:38
+#: src/Admin/Screens/PlanListTable.php:80
+#: src/Admin/Screens/PlanListTable.php:225
+#: src/Admin/Screens/PlanListTable.php:520
+#: src/Admin/Screens/SubscriptionListTable.php:43
+#: src/Admin/Screens/WebhookListTable.php:99
+#: src/Admin/Screens/WebhookListTable.php:446
+#: src/Integrations/LicenseShortcode.php:130
+#: src/Integrations/LicenseShortcode.php:179
+#: src/Integrations/WooCommerce/OrderMetaBox.php:142
+#: src/Models/License.php:107
+#: src/Models/Subscription.php:93
+#: templates/myaccount/wplm-licence-computers.php:19
+msgid "Active"
+msgstr ""
+
+#: src/Admin/Screens/DashboardScreen.php:117
+#: src/Admin/Screens/LicenseListTable.php:39
+#: src/Admin/Screens/PlanListTable.php:81
+#: src/Integrations/LicenseShortcode.php:131
+#: src/Integrations/WooCommerce/OrderMetaBox.php:143
+#: src/Models/License.php:108
+msgid "Inactive"
+msgstr ""
+
+#: src/Admin/Screens/DashboardScreen.php:118
+#: src/Admin/Screens/EntitlementPanel.php:408
+#: src/Admin/Screens/LicenseListTable.php:40
+#: src/Admin/Screens/SubscriptionListTable.php:47
+#: src/Integrations/LicenseShortcode.php:132
+#: src/Integrations/WooCommerce/OrderMetaBox.php:144
+#: src/Models/License.php:109
+#: src/Models/Subscription.php:97
+msgid "Expired"
+msgstr ""
+
+#: src/Admin/Screens/DashboardScreen.php:119
+#: src/Admin/Screens/EntitlementPanel.php:409
+#: src/Admin/Screens/LicenseListTable.php:41
+#: src/Admin/Screens/SubscriptionListTable.php:48
+#: src/Integrations/LicenseShortcode.php:133
+#: src/Integrations/WooCommerce/OrderMetaBox.php:145
+#: src/Models/License.php:110
+msgid "Suspended"
+msgstr ""
+
+#: src/Admin/Screens/DashboardScreen.php:120
+#: src/Admin/Screens/DeviceListTable.php:35
+#: src/Admin/Screens/EntitlementPanel.php:410
+#: src/Admin/Screens/LicenseListTable.php:42
+#: src/Integrations/LicenseShortcode.php:134
+#: src/Integrations/LicenseShortcode.php:181
+#: src/Integrations/WooCommerce/OrderMetaBox.php:146
+#: src/Models/License.php:111
+msgid "Revoked"
+msgstr ""
+
+#: src/Admin/Screens/DashboardScreen.php:121
+#: src/Admin/Screens/EntitlementPanel.php:411
+#: src/Admin/Screens/LicenseListTable.php:43
+#: src/Integrations/LicenseShortcode.php:135
+#: src/Integrations/WooCommerce/OrderMetaBox.php:147
+#: src/Models/License.php:112
+msgid "Terminated"
+msgstr ""
+
+#: src/Admin/Screens/DashboardScreen.php:125
+msgid "License Status Breakdown"
+msgstr ""
+
+#: src/Admin/Screens/DashboardScreen.php:128
+msgid "No licenses found."
+msgstr ""
+
+#: src/Admin/Screens/DashboardScreen.php:160
+msgid "Validations (last 7 days)"
+msgstr ""
+
+#: src/Admin/Screens/DashboardScreen.php:163
+msgid "No validation events recorded in the last 7 days."
+msgstr ""
+
+#: src/Admin/Screens/DashboardScreen.php:168
+#: templates/emails/renewal-processed.php:36
 msgid "Date"
 msgstr ""
 
-#: templates/emails/renewal-processed.php
-msgid "Transaction ID"
+#: src/Admin/Screens/DashboardScreen.php:169
+msgid "Validations"
 msgstr ""
 
-#: templates/emails/renewal-processed.php
-msgid "License Valid Until"
+#: src/Admin/Screens/DashboardScreen.php:201
+msgid "Revenue & Subscriptions"
 msgstr ""
 
-#: templates/emails/renewal-processed.php
-msgid "Never expires"
+#: src/Admin/Screens/DashboardScreen.php:204
+msgid "MRR:"
 msgstr ""
 
-#: templates/emails/renewal-processed.php
-msgid "View Invoice"
+#: src/Admin/Screens/DashboardScreen.php:211
+msgid "Active subscribers:"
 msgstr ""
 
-#: templates/emails/payment-failed.php
+#: src/Admin/Screens/DashboardScreen.php:215
+msgid "Trial subscriptions:"
+msgstr ""
+
+#: src/Admin/Screens/DashboardScreen.php:219
+msgid "On hold:"
+msgstr ""
+
+#: src/Admin/Screens/DashboardScreen.php:224
+msgid "All subscription statuses"
+msgstr ""
+
+#: src/Admin/Screens/DeviceListTable.php:34
+#: src/Integrations/LicenseShortcode.php:180
+msgid "Deactivated"
+msgstr ""
+
+#: src/Admin/Screens/DeviceListTable.php:60
+#: src/Admin/Screens/PlanListTable.php:67
+#: src/Admin/Screens/SubscriptionListTable.php:77
+#: src/Admin/Screens/SubscriptionListTable.php:654
+msgid "ID"
+msgstr ""
+
+#: src/Admin/Screens/DeviceListTable.php:61
+msgid "License"
+msgstr ""
+
+#: src/Admin/Screens/DeviceListTable.php:62
+msgid "Label / Hostname"
+msgstr ""
+
+#: src/Admin/Screens/DeviceListTable.php:63
+#: src/Admin/Screens/EntitlementPanel.php:415
+#: src/Admin/Screens/LicenseListTable.php:75
+#: src/Admin/Screens/PlanListTable.php:66
+#: src/Admin/Screens/PlanListTable.php:224
+#: src/Admin/Screens/SubscriptionListTable.php:79
+#: src/Admin/Screens/SubscriptionListTable.php:531
+#: src/Admin/Screens/SubscriptionListTable.php:657
+#: src/Admin/Screens/WebhookListTable.php:50
+#: src/Admin/Screens/WebhookListTable.php:442
+#: src/Integrations/LicenseShortcode.php:151
+#: templates/emails/payment-failed.php:39
+#: templates/emails/subscription-cancelled.php:40
+#: templates/emails/subscription-created.php:39
+#: templates/myaccount/wplm-licenses.php:27
+#: templates/myaccount/wplm-subscriptions.php:21
+msgid "Status"
+msgstr ""
+
+#: src/Admin/Screens/DeviceListTable.php:66
+msgid "Last Heartbeat"
+msgstr ""
+
+#: src/Admin/Screens/DeviceListTable.php:81
+#: src/Admin/Screens/DeviceListTable.php:153
+#: src/Integrations/LicenseShortcode.php:230
+msgid "Deactivate"
+msgstr ""
+
+#: src/Admin/Screens/DeviceListTable.php:107
+#: src/Admin/Screens/DeviceListTable.php:112
+#: src/Admin/Screens/LicenseListTable.php:140
+#: src/Integrations/WooCommerce/OrderMetaBox.php:152
+#: src/Models/License.php:114
+#: src/Models/Subscription.php:99
+msgid "Unknown"
+msgstr ""
+
+#: src/Admin/Screens/DeviceListTable.php:165
+#: src/Integrations/LicenseShortcode.php:249
+msgid "Reactivate"
+msgstr ""
+
+#: src/Admin/Screens/DeviceListTable.php:177
+msgid "Permanently revoke this device?"
+msgstr ""
+
+#: src/Admin/Screens/DeviceListTable.php:247
+#: src/Admin/Screens/LicenseListTable.php:471
+#: src/Admin/Screens/SubscriptionListTable.php:253
+msgid "All statuses"
+msgstr ""
+
+#: src/Admin/Screens/DeviceListTable.php:328
+msgid "Device(s) deactivated."
+msgstr ""
+
+#: src/Admin/Screens/DeviceListTable.php:333
+msgid "Device reactivated."
+msgstr ""
+
+#: src/Admin/Screens/DeviceListTable.php:338
+msgid "Device(s) revoked."
+msgstr ""
+
+#. translators: %s: product name
+#: src/Admin/Screens/EntitlementPanel.php:135
+#, php-format
+msgid "%s: what this licence grants today"
+msgstr ""
+
+#. translators: 1: grace days, 2: due-soon days
+#: src/Admin/Screens/EntitlementPanel.php:141
+#, php-format
+msgid "Each module works until its paid-through date, shows \"due soon\" %2$d days before it, keeps working for %1$d days of grace after it, then becomes read-only. Each computer learns of a change at its next check-in."
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:150
+#: templates/myaccount/wplm-licence-computers.php:49
+msgid "Module"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:151
+#: src/Admin/Screens/EntitlementPanel.php:267
+#: src/Admin/Screens/EntitlementPanel.php:304
+#: templates/myaccount/wplm-licence-computers.php:50
+msgid "Paid through"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:152
+msgid "State today"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:156
+msgid "No modules yet: this licence grants nothing until a module line is added below."
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:162
+#: src/Admin/Screens/EntitlementPanel.php:563
+#: src/Admin/Screens/PlanListTable.php:406
+#: templates/myaccount/wplm-licence-computers.php:23
+#: templates/myaccount/wplm-licence-computers.php:60
+msgid "Lifetime"
+msgstr ""
+
+#. translators: 1: base module name, 2: product name
+#: src/Admin/Screens/EntitlementPanel.php:167
+#, php-format
+msgid "No %1$s line: all of %2$s is read-only, whatever the other modules say."
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:173
+msgid "Limit"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:174
+msgid "Allowed"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:175
+msgid "In use (last check-in)"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:187
+msgid "over the limit"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:201
+msgid "Entitlement lines"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:202
+msgid "A module works until the latest paid-through date among its lines; a line with no date is lifetime. Limits add up across lines that are not past grace. Extend uses the renewal rule: inside grace it continues from the old date, after grace it starts today."
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:211
+msgid "Remove this line? Each computer loses what it grants at its next check-in. Its records are never deleted."
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:213
+msgid "This add-on is billed with the subscription: removing the last line it added also removes it from the subscription's amount."
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:222
+msgid "Grants"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:223
+#: src/Admin/Screens/EntitlementPanel.php:260
+msgid "Quantity"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:224
+msgid "Paid through (blank = lifetime)"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:225
+#: src/Admin/Screens/OfferScreen.php:91
+#: templates/myaccount/wplm-licence-computers.php:51
+msgid "State"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:226
+msgid "Source"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:227
+#: src/Admin/Screens/SubscriptionListTable.php:576
+#: templates/myaccount/wplm-licenses.php:30
+#: templates/myaccount/wplm-subscriptions.php:24
+msgid "Actions"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:231
+msgid "No lines."
+msgstr ""
+
+#. translators: %d: order id
+#: src/Admin/Screens/EntitlementPanel.php:241
+#, php-format
+msgid "order #%d"
+msgstr ""
+
+#. translators: %d: subscription id
+#: src/Admin/Screens/EntitlementPanel.php:247
+#: src/Admin/Screens/EntitlementPanel.php:469
+#: src/Services/Subscriptions/RenewalProcessor.php:1068
+#, php-format
+msgid "subscription #%d"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:255
+msgid "module"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:255
+msgid "limit"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:268
+msgid "Save"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:276
+msgid "Months"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:277
+msgid "Extend months"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:287
+msgid "Add a line"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:290
+msgid "Module or limit"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:291
+msgid "— Module or limit —"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:292
+msgid "Modules"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:297
+msgid "Limits"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:303
+msgid "Quantity (limits)"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:305
+msgid "Add line"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:306
+msgid "Leave the date blank for lifetime."
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:314
+msgid "Computers"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:317
+#: src/Admin/Screens/EntitlementPanel.php:324
+#: src/Admin/Screens/EntitlementPanel.php:335
+msgid "Offline renewal code"
+msgstr ""
+
+#. translators: %s: product name
+#: src/Admin/Screens/EntitlementPanel.php:318
+#, php-format
+msgid "Send it to the customer (for example over WhatsApp). They paste it into %s on that computer. It works only on that computer, and never extends what is paid for. It is shown once."
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:321
+msgid "Copy code"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:331
+#: templates/myaccount/wplm-licence-computers.php:74
+#: templates/myaccount/wplm-licence-computers.php:83
+msgid "Computer"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:332
+msgid "Last check-in"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:333
+msgid "App version"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:334
+msgid "Usage reported"
+msgstr ""
+
+#. translators: %s: product name
+#: src/Admin/Screens/EntitlementPanel.php:339
+#, php-format
+msgid "No active computer. The customer activates %s on their computer with the licence key."
+msgstr ""
+
+#. translators: %d: machine id
+#: src/Admin/Screens/EntitlementPanel.php:344
+#, php-format
+msgid "Computer #%d"
+msgstr ""
+
+#. translators: %s: date
+#. translators: %s: activation date
+#: src/Admin/Screens/EntitlementPanel.php:345
+#: src/Integrations/LicenseShortcode.php:199
+#, php-format
+msgid "Activated %s"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:369
+msgid "Available after this computer checks in once."
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:373
+msgid "Days"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:374
+msgid "Issue code"
+msgstr ""
+
+#. translators: %d: moves left
+#: src/Admin/Screens/EntitlementPanel.php:391
+#, php-format
+msgid "The customer can move the licence to another computer %d more time in the next 30 days."
+msgid_plural "The customer can move the licence to another computer %d more times in the next 30 days."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/Screens/EntitlementPanel.php:397
+msgid "Reset moves"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:407
+msgid "Inactive (no computer yet)"
+msgstr ""
+
+#. translators: %s: status
+#: src/Admin/Screens/EntitlementPanel.php:419
+#, php-format
+msgid "This licence is %s."
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:421
+msgid "Nothing locks a customer automatically: an unpaid module goes read-only on its own after grace. Suspend is your manual lock; revoke is for fraud and chargebacks."
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:426
+msgid "A terminated licence cannot be changed."
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:430
+msgid "Note (optional)"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:432
+msgid "Reinstate"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:433
+msgid "Each computer unlocks at its next check-in. A revoked licence must be activated again on each computer."
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:438
+msgid "Why are you suspending it? (required, kept in the log)"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:440
+#: src/Admin/Screens/LicenseListTable.php:118
+msgid "Suspend"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:441
+msgid "Each computer becomes read-only at its next check-in. Nothing is deleted."
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:443
+msgid "Revoke this licence? Every computer is deactivated and the customer gets no further tokens."
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:445
+msgid "Why are you revoking it? (required, kept in the log)"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:465
+msgid "Add-ons billed monthly or yearly"
+msgstr ""
+
+#. translators: 1: status, 2: amount, 3: period
+#: src/Admin/Screens/EntitlementPanel.php:473
+#, php-format
+msgid "%1$s, %2$s every %3$s"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:481
+msgid "The licence itself is for life and keeps its status whatever happens to these subscriptions; only the add-ons they pay for lapse after grace."
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:489
+msgid "Licence log"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:492
+msgid "When"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:493
+msgid "What"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:494
+msgid "Details"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:498
+msgid "Nothing yet."
+msgstr ""
+
+#. translators: 1: days, 2: date
+#: src/Admin/Screens/EntitlementPanel.php:537
+#, php-format
+msgid "%1$d days, works offline until %2$s"
+msgstr ""
+
+#. translators: 1: modules, 2: date, 3: address
+#: src/Admin/Screens/EntitlementPanel.php:540
+#, php-format
+msgid "%1$s read-only from %2$s, emailed to %3$s"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:549
+msgid "plan"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:550
+#: src/Integrations/WooCommerce/AgreedAmount.php:1987
+msgid "add-on"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:551
+msgid "manual"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:560
+msgid "Due soon"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:561
+msgid "Grace"
+msgstr ""
+
+#: src/Admin/Screens/EntitlementPanel.php:562
+#: templates/myaccount/wplm-licence-computers.php:22
+msgid "Read-only"
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:47
+#: src/Admin/Screens/GeneratorListTable.php:276
+#: src/Admin/Screens/OfferScreen.php:219
+#: src/Admin/Screens/PlanListTable.php:399
+#: src/Admin/Screens/WebhookListTable.php:47
+#: src/Admin/Screens/WebhookListTable.php:382
+msgid "Name"
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:48
+msgid "Pattern Preview"
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:49
+#: src/Admin/Screens/GeneratorListTable.php:283
+msgid "Prefix"
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:50
+#: src/Admin/Screens/GeneratorListTable.php:297
+msgid "Chunks"
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:51
+#: src/Admin/Screens/GeneratorListTable.php:304
+msgid "Chunk Length"
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:52
+#: src/Admin/Screens/GeneratorListTable.php:311
+msgid "Separator"
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:66
+#: src/Admin/Screens/GeneratorListTable.php:128
+#: src/Admin/Screens/LicenseListTable.php:242
+#: src/Admin/Screens/OfferScreen.php:108
+#: src/Admin/Screens/PlanListTable.php:118
+#: src/Admin/Screens/ReleaseListTable.php:79
+#: src/Admin/Screens/ReleaseListTable.php:150
+#: src/Admin/Screens/WebhookListTable.php:66
+#: src/Admin/Screens/WebhookListTable.php:140
+msgid "Delete"
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:122
+#: src/Admin/Screens/LicenseListTable.php:231
+#: src/Admin/Screens/OfferScreen.php:102
+#: src/Admin/Screens/PlanListTable.php:117
+#: src/Admin/Screens/ReleaseListTable.php:145
+#: src/Admin/Screens/WebhookListTable.php:134
+#: src/Integrations/WooCommerce/OrderMetaBox.php:172
+msgid "Edit"
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:127
+msgid "Delete this generator? Existing licenses will be unaffected."
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:217
+#: src/Admin/Screens/LicenseListTable.php:565
+#: src/Admin/Screens/PlanListTable.php:170
+#: src/Admin/Screens/ReleaseListTable.php:276
+#: src/Admin/Screens/WebhookListTable.php:247
+msgid "Add New"
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:224
+msgid "Generator saved."
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:229
+msgid "Generator(s) deleted."
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:252
+msgid "Edit Generator"
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:253
+msgid "Add New Generator"
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:264
+msgid "Back to Generators"
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:279
+msgid "Friendly identifier shown in the license edit form."
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:286
+msgid "Optional string prepended to every key (e.g. ACME-)."
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:290
+msgid "Suffix"
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:293
+msgid "Optional string appended to every key."
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:300
+msgid "Number of character groups separated by the separator."
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:307
+msgid "Characters per chunk."
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:317
+msgid "Character Set"
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:320
+msgid "Pool of characters used to fill each chunk."
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:324
+#: src/Admin/Settings/SettingsPage.php:174
+msgid "Default Max Activations"
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:327
+msgid "Pre-fills Max Activations when creating a license with this generator. Leave blank to use the global default."
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:331
+msgid "Default Valid-for Days"
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:334
+msgid "Pre-fills \"Valid for N days from activation\" on licenses. Leave blank for none."
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:343
+msgid "Update Generator"
+msgstr ""
+
+#: src/Admin/Screens/GeneratorListTable.php:344
+msgid "Create Generator"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:76
+#: src/Admin/Screens/SubscriptionListTable.php:78
+#: src/Admin/Screens/SubscriptionListTable.php:424
+msgid "Customer"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:77
+#: src/Admin/Screens/LicenseListTable.php:765
+#: src/Admin/Screens/SubscriptionListTable.php:658
+msgid "Order"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:78
+#: src/Admin/Screens/LicenseListTable.php:745
+#: src/Admin/Screens/ReleaseListTable.php:61
+msgid "Product"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:79
+#: templates/myaccount/wplm-licenses.php:28
+msgid "Activations"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:80
+#: src/Integrations/LicenseShortcode.php:154
+#: templates/myaccount/wplm-licenses.php:29
+msgid "Expires"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:119
+msgid "Export CSV"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:241
+msgid "Are you sure you want to permanently delete this license?"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:253
+msgid "Suspend / revoke…"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:468
+#: src/Admin/Screens/SubscriptionListTable.php:250
+msgid "Filter by status"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:515
+msgid "License saved."
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:520
+msgid "License deleted."
+msgstr ""
+
+#. translators: %d: number of licenses revoked
+#: src/Admin/Screens/LicenseListTable.php:528
+#, php-format
+msgid "%d license revoked."
+msgid_plural "%d licenses revoked."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of licenses suspended
+#: src/Admin/Screens/LicenseListTable.php:539
+#, php-format
+msgid "%d license suspended."
+msgid_plural "%d licenses suspended."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of licences skipped
+#: src/Admin/Screens/LicenseListTable.php:550
+#, php-format
+msgid "%d entitlement licence was left unchanged: suspend or revoke it from its own screen, where a note is required."
+msgid_plural "%d entitlement licences were left unchanged: suspend or revoke them from their own screens, where a note is required."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/Screens/LicenseListTable.php:570
+msgid "Search Licenses"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:612
+msgid "Deny"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:613
+msgid "Allow 1.25&times; seats"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:614
+msgid "Allow 2&times; seats"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:618
+msgid "Edit License"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:619
+msgid "Add New License"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:669
+msgid "Back to Licenses"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:688
+#: src/Admin/Screens/PlanListTable.php:228
+msgid "Licence type"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:692
+msgid "Classic"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:697
+msgid "An entitlement licence: what it grants and until when is set by the lines below, not by an expiry date."
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:698
+msgid "A classic licence with an optional expiry date."
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:704
+msgid "Classic (expiry date)"
+msgstr ""
+
+#. translators: %s: product name
+#: src/Admin/Screens/LicenseListTable.php:706
+#, php-format
+msgid "%s (entitlement lines)"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:709
+msgid "An entitlement licence has no expiry date: after creating it, add its modules and limits on the next screen."
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:717
+#: src/Integrations/WooCommerce/OrderEmailKeys.php:117
+msgid "Licence key"
+msgid_plural "Licence keys"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/Screens/LicenseListTable.php:721
+msgid "Leave blank to generate one with the generator below (or the default generator)."
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:728
+#: src/Admin/Screens/PlanListTable.php:442
+#: src/Integrations/WooCommerce/ProductPanel.php:91
+msgid "Generator"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:732
+msgid "— Select generator —"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:739
+msgid "Select a generator to auto-format the license key on creation."
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:756
+msgid "Type to search products…"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:759
+msgid "Search by name, or type the numeric ID directly and press Tab."
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:776
+msgid "Type to search orders…"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:779
+msgid "Search by order #, billing name, or email."
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:785
+msgid "User"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:796
+msgid "Type to search users…"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:799
+msgid "Search by display name, username, or email."
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:805
+msgid "Max Activations"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:822
+msgid "Expires At"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:832
+msgid "Leave blank for a perpetual (never-expiring) license."
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:838
+msgid "Grace Days"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:849
+msgid "Days after expiry during which the license continues to validate."
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:856
+#: src/Integrations/WooCommerce/ProductPanel.php:128
+msgid "Overage Strategy"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:872
+msgid "Floating License"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:882
+msgid "Enable floating-seat mode (seats freed automatically on heartbeat timeout)."
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:891
+msgid "Valid For (days)"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:902
+msgid "When set, expiry is computed from first activation. Overrides the Expires At date."
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:913
+msgid "Update License"
+msgstr ""
+
+#: src/Admin/Screens/LicenseListTable.php:914
+msgid "Create License"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:77
+#: src/Admin/Screens/OfferScreen.php:208
+#: src/Admin/Screens/OfferScreen.php:312
+msgid "Add offer"
+msgstr ""
+
+#. translators: %s: time zone name
+#: src/Admin/Screens/OfferScreen.php:84
+#, php-format
+msgid "During its dates an offer lowers the price of the licence types it covers, with no coupon code. Whoever buys during it keeps the offer price on every renewal; a lifetime licence gets it once. Times are in the site's time zone (%s)."
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:91
+#: src/Integrations/WooCommerce/OfferCheckout.php:240
+#: src/Integrations/WooCommerce/OfferCheckout.php:245
+#: src/Integrations/WooCommerce/OfferCheckout.php:424
+#: src/Integrations/WooCommerce/OfferCheckout.php:865
+msgid "Offer"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:91
+msgid "Dates"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:91
+#: src/Admin/Screens/OfferScreen.php:241
+msgid "Discount"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:91
+#: src/Admin/Screens/OfferScreen.php:270
+msgid "Covers"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:91
+msgid "Orders"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:96
+msgid "No offers yet."
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:105
+msgid "End now"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:105
+msgid "End this offer now? Orders already placed keep it."
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:108
+msgid "Delete this offer?"
+msgstr ""
+
+#. translators: %s: start
+#: src/Admin/Screens/OfferScreen.php:116
+#, php-format
+msgid "From %s"
+msgstr ""
+
+#. translators: %s: end
+#: src/Admin/Screens/OfferScreen.php:118
+#, php-format
+msgid "until %s"
+msgstr ""
+
+#. translators: %s: discount
+#. translators: %s: percentage, e.g. 30%
+#. translators: %s: amount
+#. translators: %s: percentage
+#: src/Admin/Screens/OfferScreen.php:120
+#: src/Integrations/WooCommerce/OfferBanner.php:138
+#: src/Integrations/WooCommerce/OfferBanner.php:140
+#: src/Integrations/WooCommerce/OfferCheckout.php:262
+#: src/Integrations/WooCommerce/OfferCheckout.php:264
+#, php-format
+msgid "%s off"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:121
+msgid "add-ons included"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:164
+msgid "Off"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:167
+#: src/Admin/Screens/SubscriptionListTable.php:659
+msgid "Scheduled"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:169
+msgid "Live"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:169
+msgid "Ended"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:180
+#: src/Admin/Screens/OfferScreen.php:271
+msgid "Every plan"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:208
+msgid "Edit offer"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:210
+msgid "Customers have bought at this offer, so its start, discount and licence types are locked. You can rename it, switch it off, or move its end (set the end to now to end it early)."
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:221
+msgid "Customers see it on the banner, in the cart, on invoices and in emails (\"Ramazan Offer discount\")."
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:226
+msgid "Starts"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:234
+msgid "Ends"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:237
+msgid "At this minute the offer is over: carts go back to list price, and a checkout started at the offer price is stopped so the customer sees the new price first. Orders already placed keep the offer."
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:245
+msgid "Percentage off (below 100)"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:247
+msgid "Fixed amount off each licence's price per billing period"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:249
+#: src/Admin/Screens/SubscriptionListTable.php:80
+#: src/Admin/Screens/SubscriptionListTable.php:656
+#: templates/emails/subscription-created.php:43
+#: templates/myaccount/wplm-subscriptions.php:22
+msgid "Amount"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:250
+msgid "The sign-up fee is charged in full. An offer that would make a licence free does not apply to it."
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:255
+msgid "Also take it off the add-ons bought with the licence"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:272
+msgid "Or choose plans (all their licence types) or single licence types. Add-on plans (add-ons for a licence the customer already has) and plans built at purchase are sold at their own prices."
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:307
+msgid "Switched on"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:309
+msgid "Applies during its dates (untick to pause it)"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:312
+msgid "Save offer"
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:314
+msgid "All offers"
+msgstr ""
+
+#. translators: %s: offer name
+#: src/Admin/Screens/OfferScreen.php:356
+#, php-format
+msgid "Offer \"%s\" saved."
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:381
+msgid "Offer deleted."
+msgstr ""
+
+#: src/Admin/Screens/OfferScreen.php:381
+msgid "Offer ended. Orders already placed keep it."
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:64
+msgid "Plan"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:65
+#: src/Admin/Screens/PlanListTable.php:254
+msgid "License Types"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:95
+msgid "Built at purchase"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:100
+msgid "Add-ons priced by a plugin"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:102
+msgid "No license types yet"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:118
+msgid "Delete this plan and all its license types?"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:123
+msgid "add-ons"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:125
+msgid "built at purchase"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:143
+msgid "You do not have permission to access this page."
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:169
+msgid "Subscription Plans"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:172
+msgid "Plans are reusable. Create a plan with one or more license types (Monthly, Yearly, Lifetime, benefit-based), then assign the plan to any WooCommerce product on its Licensing tab."
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:180
+msgid "Plan deleted."
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:207
+msgid "Edit Plan"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:207
+msgid "Add Plan"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:216
+msgid "Plan name"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:231
+msgid "Classic (licence with an expiry date)"
+msgstr ""
+
+#. translators: %s: product name
+#: src/Admin/Screens/PlanListTable.php:233
+#, php-format
+msgid "%s (modules and limits)"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:236
+msgid "A plan that sells modules and limits gives each licence type the modules it grants and the users, seats and phones it adds. A purchase writes them onto the customer's licence; a renewal extends them. Changing this affects future purchases only."
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:240
+msgid "What the plan sells"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:243
+msgid "This plan sells a licence"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:244
+msgid "This plan sells add-ons to an existing licence"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:245
+msgid "The customer picks one of their licences on the product page and the add-on is added to it: no new key. A recurring add-on is paid in full now, ends with the plan's paid period and is then billed with the plan; a lifetime add-on is for life; a one-time (fixed term) add-on lasts its \"Valid for (days)\". Monthly licences are offered monthly add-ons, yearly licences yearly ones, and lifetime licences lifetime and one-time ones. Needs a licence type with modules and limits. Save the plan to see the modules only add-ons may grant."
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:246
+msgid "The customer builds the package at purchase"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:247
+msgid "No licence types are entered here: a plugin for the licence type supplies the product-page form and prices the package (filter wplm_dynamic_package); WP License Manager checks what it returns, and the server re-prices it when it is added to the cart and again at checkout. Monthly and yearly packages renew at the price paid; lifetime ones never end. One computer per licence key. Needs a licence type with modules and limits."
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:255
+msgid "Each license type is a purchasable tier with its own price and rules. Only the fields that apply to the chosen type are shown: Recurring bills every period; One-time (fixed term) is paid once and lasts \"Valid for (days)\"; Lifetime is paid once and never ends."
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:271
+msgid "+ Add license type"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:274
+msgid "Save Plan"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:275
+#: src/Admin/Screens/SubscriptionListTable.php:98
+#: src/Admin/Screens/SubscriptionListTable.php:180
+#: templates/myaccount/wplm-subscriptions.php:69
+msgid "Cancel"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:400
+msgid "e.g. Monthly"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:405
+msgid "Recurring"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:407
+msgid "One-time (fixed term)"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:411
+msgid "Price"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:415
+msgid "Every"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:419
+#: src/Admin/Screens/SubscriptionListTable.php:81
+msgid "Period"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:421
+msgid "Day"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:422
+msgid "Week"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:423
+msgid "Month"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:424
+msgid "Year"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:430
+msgid "Sign-up fee"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:434
+msgid "Trial days"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:438
+msgid "How many periods the subscription runs before it ends. 0 = until cancelled."
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:438
+msgid "Length (cycles)"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:444
+msgid "— Plugin default —"
+msgstr ""
+
+#. translators: %d: default number of computers (Settings)
+#: src/Admin/Screens/PlanListTable.php:454
+#, php-format
+msgid "How many computers can activate one key. Product limits such as users or phones are set in the box below, if the product has one. Blank = %d."
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:458
+msgid "Computers per licence key"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:463
+msgid "How long an unpaid licence keeps working after its paid term ends. Leave blank for the default in Settings."
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:463
+#: src/Admin/Settings/SettingsPage.php:367
+msgid "Grace (days)"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:467
+msgid "How many days a one-time licence lasts from purchase. Leave blank only to keep an older row that grants for life — use the Lifetime type for that instead."
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:467
+#: src/Integrations/WooCommerce/ProductPanel.php:110
+msgid "Valid for (days)"
+msgstr ""
+
+#. translators: %s: product name
+#: src/Admin/Screens/PlanListTable.php:500
+#, php-format
+msgid "What this licence type grants in %s"
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:511
+msgid "A recurring licence type grants these until the end of each paid period; a one-time (fixed term) type for its \"Valid for (days)\"; a lifetime type for life. An add-on (for example one extra phone) grants only what it adds."
+msgstr ""
+
+#: src/Admin/Screens/PlanListTable.php:516
+msgid "Benefits (one per line)"
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:33
+msgid "Stable"
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:34
+msgid "Beta"
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:35
+msgid "Release Candidate"
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:60
+#: src/Admin/Screens/ReleaseListTable.php:338
+msgid "Version"
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:62
+#: src/Admin/Screens/ReleaseListTable.php:344
+msgid "Channel"
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:63
+msgid "File / URL"
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:64
+msgid "Released"
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:149
+msgid "Delete this release?"
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:217
+msgid "All channels"
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:283
+msgid "Release saved."
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:288
+msgid "Release(s) deleted."
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:318
+msgid "Edit Release"
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:318
+msgid "Add New Release"
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:319
+msgid "Back to Releases"
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:331
+msgid "Product ID"
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:334
+msgid "WooCommerce product ID this release belongs to."
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:356
+msgid "Download URL"
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:359
+msgid "Direct URL to the package file. License validation is enforced server-side before the redirect."
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:363
+msgid "SHA-256 Hash"
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:366
+msgid "Optional: SHA-256 hex digest for client-side integrity checks."
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:370
+msgid "Min App Version"
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:373
+msgid "Minimum client version required to install this release. Leave blank for any."
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:377
+msgid "Changelog"
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:385
+msgid "Update Release"
+msgstr ""
+
+#: src/Admin/Screens/ReleaseListTable.php:385
+msgid "Publish Release"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:42
+#: src/Models/Subscription.php:92
+msgid "Trial"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:44
+#: src/Models/Subscription.php:94
+msgid "On Hold"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:45
+msgid "Pending Cancel"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:46
+#: src/Models/Subscription.php:96
+msgid "Cancelled"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:82
+#: src/Admin/Screens/SubscriptionListTable.php:467
+#: templates/emails/renewal-processed.php:47
+#: templates/emails/subscription-created.php:63
+#: templates/myaccount/wplm-subscriptions.php:23
+msgid "Next Payment"
+msgstr ""
+
+#. translators: 1: interval number, 2: billing period
+#: src/Admin/Screens/SubscriptionListTable.php:145
+#, php-format
+msgid "Every %1$d %2$ss"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:174
+msgid "View / Edit"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:179
+msgid "Cancel this subscription?"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:320
+msgid "Subscription cancelled."
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:325
+#: src/Admin/Screens/SubscriptionListTable.php:415
+msgid "Subscription updated."
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:330
+#: src/Admin/Screens/SubscriptionListTable.php:409
+msgid "The subscription was not changed: its status no longer allows it. Reload and try again."
+msgstr ""
+
+#. translators: %d: number of subscriptions cancelled
+#: src/Admin/Screens/SubscriptionListTable.php:339
+#, php-format
+msgid "%d subscription cancelled."
+msgid_plural "%d subscriptions cancelled."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of subscriptions not changed
+#: src/Admin/Screens/SubscriptionListTable.php:350
+#, php-format
+msgid "%d subscription was not cancelled: it no longer exists, or its status no longer allows it."
+msgid_plural "%d subscriptions were not cancelled: they no longer exist, or their status no longer allows it."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:378
+#: src/Integrations/WooCommerce/MyAccountSubscriptions.php:95
+#: src/Rest/Controllers/SubscriptionsController.php:486
+msgid "Subscription not found."
+msgstr ""
+
+#. translators: %d: subscription ID
+#: src/Admin/Screens/SubscriptionListTable.php:393
+#, php-format
+msgid "Subscription #%d"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:401
+msgid "Back to Subscriptions"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:437
+msgid "Billing"
+msgstr ""
+
+#. translators: %s: billing period
+#. translators: %s: period name
+#: src/Admin/Screens/SubscriptionListTable.php:447
+#: src/Services/AddonService.php:2882
+#, php-format
+msgid "every %s"
+msgstr ""
+
+#. translators: 1: interval, 2: period
+#: src/Admin/Screens/SubscriptionListTable.php:449
+#, php-format
+msgid "every %1$d %2$ss"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:456
+msgid "Sign-up Fee"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:471
+msgid "Trial End"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:475
+msgid "End Date"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:476
+msgid "Until cancelled"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:479
+msgid "Bound License"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:485
+msgid "This subscription bills only add-ons of a lifetime licence. Whatever happens to it (on hold, cancelled, expired), the licence keeps its status; only the add-ons it pays for lapse after grace."
+msgstr ""
+
+#. translators: %d: license ID
+#: src/Admin/Screens/SubscriptionListTable.php:490
+#, php-format
+msgid "License #%d"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:499
+msgid "Payment Method"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:503
+msgid "Parent Order"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:522
+#: src/Admin/Screens/SubscriptionListTable.php:569
+msgid "Update Subscription"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:543
+msgid "Recurring Amount"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:555
+msgid "Next Payment Date"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:563
+msgid "Leave empty to clear. Stored as UTC."
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:592
+msgid "Pause (On Hold)"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:604
+#: templates/myaccount/wplm-subscriptions.php:77
+msgid "Resume"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:616
+msgid "Cancel this subscription? The bound license will be revoked."
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:617
+msgid "Cancel Now"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:628
+msgid "Renewal History"
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:641
+msgid "No renewals yet."
+msgstr ""
+
+#: src/Admin/Screens/SubscriptionListTable.php:660
+msgid "Processed"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:48
+#: src/Admin/Screens/WebhookListTable.php:400
+#: src/Admin/Screens/WebhookListTable.php:410
+msgid "Delivery URL"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:49
+#: src/Admin/Screens/WebhookListTable.php:422
+msgid "Events"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:51
+msgid "Secret"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:64
+#: src/Admin/Screens/WebhookListTable.php:125
+msgid "Enable"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:65
+#: src/Admin/Screens/WebhookListTable.php:124
+msgid "Disable"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:92
+msgid "more"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:100
+msgid "Disabled"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:139
+msgid "Delete this webhook?"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:256
+msgid "What are webhooks?"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:258
+msgid "A webhook sends a real-time HTTP notification to a URL you control whenever something happens in WPLM — a license is created, a device is revoked, a subscription renews, and so on. Use them to sync customers to a CRM, post alerts to Slack, trigger fulfilment, or keep your own backend in step with your licensing."
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:261
+msgid "Who receives a webhook?"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:263
+msgid "Not your customers’ apps. Client software (a Flutter app, a licensed plugin, a desktop app) checks licenses by calling the REST API (validate / activate). A webhook is the reverse: WPLM pushes events to one of YOUR OWN server endpoints so your systems can react automatically without polling."
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:266
+msgid "Can I use my own domain as the URL?"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:268
+msgid "Yes. The Target URL can be any publicly reachable HTTPS endpoint you own — including one on this same domain. It just has to accept a POST request and return a 200 response. For example, a small receiver you publish on your site:"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:272
+msgid "(a custom REST route)"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:274
+msgid "(a standalone PHP file in your web root)"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:277
+msgid "Tip: if you only need to react on THIS WordPress site, you don’t need a webhook at all — hook the wplm_* PHP actions directly (e.g. add_action('wplm_license_created', …)). Webhooks are for separate apps/servers, or no-code tools like Slack, Zapier, or Make."
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:280
+msgid "No code? Use a preset."
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:281
+msgid "When adding a webhook, the “Send to” option lets you pick Slack, Discord, or Email — just paste an incoming-webhook URL (Slack/Discord) or an email address and you’re done. Choose “Custom endpoint” only if you want the raw signed JSON for your own backend."
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:284
+msgid "How to add one:"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:285
+msgid "Click “Add New”, choose where to send it, paste the URL/address, tick the events you want, and save. For custom endpoints WPLM POSTs a JSON body { event, data, timestamp } signed with HMAC-SHA256 in the X-WPLM-Signature header. Failed deliveries retry hourly (up to 5 attempts within 24 hours). After saving, use “Send test delivery” to confirm it works."
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:293
+msgid "Webhook saved."
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:298
+msgid "Webhook deleted."
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:344
+msgid "Edit Webhook"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:344
+msgid "Add New Webhook"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:345
+msgid "Back to Webhooks"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:356
+msgid "Test delivery sent successfully."
+msgstr ""
+
+#. translators: %d: HTTP response code
+#: src/Admin/Screens/WebhookListTable.php:360
+#, php-format
+msgid "Test delivery failed (response code %d). Check the URL/address and that your endpoint returns a 2xx status."
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:388
+msgid "Send to"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:391
+msgid "Custom endpoint (signed JSON)"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:392
+msgid "Slack"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:393
+msgid "Discord"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:396
+msgid "Slack / Discord: just paste an incoming-webhook URL — no code. Email: enter an address. Custom endpoint: your own URL receives a signed JSON payload."
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:403
+msgid "HTTPS endpoint (or Slack/Discord webhook URL) to receive payloads."
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:411
+msgid "HTTPS endpoint that receives the signed JSON payload."
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:412
+msgid "Slack webhook URL"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:412
+msgid "Paste your Slack “Incoming Webhook” URL (https://hooks.slack.com/…)."
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:413
+msgid "Discord webhook URL"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:413
+msgid "Paste your Discord channel webhook URL (https://discord.com/api/webhooks/…)."
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:414
+msgid "Email address"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:414
+msgid "The address that should receive an email on each event."
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:425
+msgid "Select events to listen for"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:454
+msgid "Update Webhook"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:454
+msgid "Create Webhook"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:466
+msgid "Send test delivery"
+msgstr ""
+
+#: src/Admin/Screens/WebhookListTable.php:467
+msgid "Sends a sample “test.ping” event to this destination so you can confirm it works."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:167
+msgid "General"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:182
+msgid "Auto-delivery trigger status"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:190
+msgid "Hide license key in email"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:198
+msgid "Enable QR codes"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:209
+msgid "Security"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:216
+msgid "Force HTTPS for REST API"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:227
+msgid "Activation"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:234
+msgid "Default overage strategy"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:245
+msgid "Monitoring"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:252
+msgid "Heartbeat interval (seconds)"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:260
+msgid "Dead-machine cull window (seconds)"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:268
+msgid "Log retention (days)"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:286
+msgid "Enable native subscription engine"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:294
+msgid "Default grace (days)"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:312
+msgid "Dunning"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:319
+msgid "Retry schedule (days after failure)"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:327
+msgid "Webhook retry attempts"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:338
+msgid "Uninstall"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:345
+msgid "Delete all data"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:361
+msgid "Check-in window (days)"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:364
+msgid "How long a computer keeps working without reaching this server. Every successful check-in starts the window again. Past it, the computer goes read-only until it checks in or gets an offline renewal code."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:370
+msgid "How long an unpaid module keeps working after its paid-through date before it becomes read-only. A payment inside grace continues from the old paid-through date."
+msgstr ""
+
+#. translators: %s: product name
+#: src/Admin/Settings/SettingsPage.php:378
+#, php-format
+msgid "%s licences"
+msgstr ""
+
+#. translators: %s: product name
+#: src/Admin/Settings/SettingsPage.php:381
+#, php-format
+msgid "Timing signed into every %s token. A change reaches each computer at its next check-in."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:438
+msgid "Licence tokens are signed with a keypair stored in the database. On a production licence server, define WPLM_SIGNING_KEYPAIR in wp-config.php and keep an encrypted offline backup of it: anyone who reads or restores the database could otherwise sign licences, and losing it strands every office."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:447
+msgid "Global defaults applied to newly created licenses and email delivery."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:452
+msgid "Harden the REST API and key delivery endpoints."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:457
+msgid "Control how the plugin handles activation seat overages."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:462
+msgid "Configure floating-license heartbeat timing and telemetry log retention."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:467
+msgid "Enable or disable the WPLM native subscription billing engine."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:472
+msgid "Define retry schedules for failed payments and webhook delivery."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:477
+msgid "Deactivating the plugin never deletes data. This decides what Delete on the Plugins screen does."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:492
+msgid "When the plugin is deleted, also delete every licence, device, subscription, plan and setting."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:494
+msgid "This includes the signing keypair and encryption key stored in the database (copies defined in wp-config.php are not touched). Clients that trust the old public key stop accepting new licences, and it cannot be undone. Leave this off on a live licence server, and leave it off when replacing the plugin with a new copy."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:515
+msgid "Number of device activations allowed per license when no generator override is set."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:523
+msgid "Completed"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:524
+msgid "Processing"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:534
+msgid "WooCommerce order status that triggers automatic license key delivery."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:550
+msgid "Do not include the license key in the order confirmation email."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:552
+msgid "When checked, customers must retrieve their key from the My Account dashboard."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:568
+msgid "Generate a QR code image containing the license key for each new license."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:570
+msgid "QR codes appear on the license detail screen and in PDF exports."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:590
+msgid "Reject REST API requests that arrive over plain HTTP."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:592
+msgid "Recommended for production environments. Requires a valid SSL certificate."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:604
+msgid "Deny — block activation above seat limit"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:605
+msgid "Allow up to 1.25× seat limit"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:606
+msgid "Allow up to 2× seat limit"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:616
+msgid "Applied when a license has no per-license overage strategy override."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:637
+msgid "How often (in seconds) floating-license clients must send a heartbeat ping to keep their lease alive."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:654
+msgid "Machines that have not sent a heartbeat within this many seconds are considered dead and their seat is freed."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:671
+msgid "Activation log entries older than this number of days are pruned by the daily cron job."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:691
+msgid "Activate the WPLM billing scheduler, dunning manager, and renewal processor."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:693
+msgid "Disable this if you are using WooCommerce Subscriptions as the sole billing engine."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:702
+msgid "How long a recurring licence stays valid after its paid period ends, for packages that do not set their own grace."
+msgstr ""
+
+#. translators: %d: default number of days
+#: src/Admin/Settings/SettingsPage.php:721
+#, php-format
+msgid "Leave blank for the default (%d)."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:747
+msgid "Comma-separated list of days after a payment failure on which a retry should be attempted (e.g. 1,3,5). A failed charge never suspends the licence."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:765
+msgid "Maximum number of times a failed outbound webhook will be retried before being marked as permanently failed."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:789
+msgid "WPLM Settings"
+msgstr ""
+
+#. translators: %d: number of licenses imported
+#: src/Admin/Settings/SettingsPage.php:820
+#, php-format
+msgid "Imported %d license."
+msgid_plural "Imported %d licenses."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/Settings/SettingsPage.php:823
+msgid "Certificate revocation list rebuilt."
+msgstr ""
+
+#. translators: %d: number of log rows purged
+#: src/Admin/Settings/SettingsPage.php:826
+#, php-format
+msgid "Purged %d activation-log row."
+msgid_plural "Purged %d activation-log rows."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/Settings/SettingsPage.php:829
+msgid "Signing keypair regenerated. Previously issued signed payloads are now invalid until clients fetch the new public key."
+msgstr ""
+
+#. translators: %d: number of licenses re-signed
+#: src/Admin/Settings/SettingsPage.php:832
+#, php-format
+msgid "Re-signed %d license with product binding."
+msgid_plural "Re-signed %d licenses with product binding."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/Settings/SettingsPage.php:843
+msgid "The requested tool action could not be completed."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:864
+msgid "Tools"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:869
+msgid "Export licenses"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:874
+msgid "Download CSV"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:875
+msgid "Download every license as a CSV file (includes plaintext keys)."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:881
+msgid "Import licenses"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:887
+msgid "Import CSV"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:888
+msgid "Upload a CSV with a header row. Recognised columns: license_key, status, product_id, order_id, user_id, max_activations, valid_for_days, expires_at, overage_strategy. Rows whose key already exists are skipped."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:894
+msgid "Rebuild revocation list"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:899
+msgid "Rebuild CRL"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:900
+msgid "Regenerate and re-sign the certificate revocation list served at /wplm/v1/crl."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:906
+msgid "Purge activation logs"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:911
+msgid "Purge old logs"
+msgstr ""
+
+#. translators: %d: retention period in days
+#: src/Admin/Settings/SettingsPage.php:916
+#, php-format
+msgid "Delete activation-log rows older than the retention window (%d days)."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:926
+msgid "Re-sign licenses (product binding)"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:932
+msgid "Backfill product ID for keys that have none:"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:933
+msgid "optional"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:935
+msgid "Re-sign all licenses"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:937
+msgid "Re-signs every license token to embed its product ID (the offline-verifiable \"pid\" field), so a product-locked SDK rejects keys issued for another product. Generator, API, and CSV-imported keys often have no product ID — enter one above to assign it to those keys before re-signing. Run this once after upgrading, and again whenever you bulk-import keys."
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:944
+msgid "Re-roll signing keypair"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:946
+msgid "This permanently replaces the Ed25519 signing keypair. Every previously issued signed license payload will fail verification until clients fetch the new public key. Continue?"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:949
+msgid "Re-roll keypair"
+msgstr ""
+
+#: src/Admin/Settings/SettingsPage.php:950
+msgid "Danger zone. Only the signing keypair is rotated; the encryption key is left intact so stored keys remain readable."
+msgstr ""
+
+#: src/Admin/UnregisteredProfileNotice.php:71
+msgid "Licences are not being renewed."
+msgstr ""
+
+#. translators: %s: comma-separated licence profile codes
+#: src/Admin/UnregisteredProfileNotice.php:75
+#, php-format
+msgid "Licences or plans use the licence type %s, but no active plugin registers it. Those computers get no new tokens and go read-only when their check-in window runs out, paid or not. Activate the product's licensing add-on again."
+msgstr ""
+
+#: src/Cron/Scheduler.php:122
+msgid "Every 5 Minutes (WPLM)"
+msgstr ""
+
+#: src/Install/Installer.php:80
+#: src/Integrations/LicenseShortcode.php:36
+#: templates/myaccount/wplm-licence-computers.php:27
+#: templates/myaccount/wplm-licenses.php:18
+msgid "My Licenses"
+msgstr ""
+
+#: src/Integrations/LicenseShortcode.php:57
+msgid "Device deactivated — the seat is now free."
+msgstr ""
+
+#: src/Integrations/LicenseShortcode.php:62
+msgid "Device reactivated successfully."
+msgstr ""
+
+#: src/Integrations/LicenseShortcode.php:67
+msgid "Action could not be completed. Please try again."
+msgstr ""
+
+#: src/Integrations/LicenseShortcode.php:87
+msgid "Please log in to view and manage your licenses."
+msgstr ""
+
+#: src/Integrations/LicenseShortcode.php:89
+#: src/Integrations/WooCommerce/PlanCheckout.php:660
+msgid "Log in"
+msgstr ""
+
+#: src/Integrations/LicenseShortcode.php:112
+msgid "You have no licenses on this account yet."
+msgstr ""
+
+#: src/Integrations/LicenseShortcode.php:152
+msgid "Seats used"
+msgstr ""
+
+#: src/Integrations/LicenseShortcode.php:174
+msgid "No devices activated."
+msgstr ""
+
+#: src/Integrations/LicenseShortcode.php:229
+msgid "Deactivate this device?"
+msgstr ""
+
+#: src/Integrations/Qr/QrGenerator.php:43
+msgid "License QR Code"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:126
+#: src/Integrations/WooCommerce/AddonSettlement.php:158
+#: src/Integrations/WooCommerce/AddonSettlement.php:207
+msgid "Mark add-ons settled"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:129
+#: src/Integrations/WooCommerce/AddonSettlement.php:148
+#: src/Integrations/WooCommerce/AddonSettlement.php:194
+msgid "Undo settled add-ons"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:149
+msgid "Note (optional), e.g. the customer paid after all"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:150
+msgid "To reopen settled add-on lines: tick them in the items list, choose \"Undo settled add-ons\" above, then Update. Undo adds, removes, bills and refunds nothing; the lines hold their modules again, and setting the order to Completed again adds them, with the usual checks."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:159
+msgid "Note (optional), e.g. refunded by bank transfer"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:160
+msgid "For add-on lines that could not be added and will not be: tick them in the items list, choose \"Mark add-ons settled\" above, then Update. Settling adds, removes, bills and refunds nothing; the lines stop holding their modules and are never added later, and an add-ons subscription opened for them that never billed is cancelled."
+msgstr ""
+
+#. translators: 1: user name, 2: date
+#: src/Integrations/WooCommerce/AddonSettlement.php:182
+#, php-format
+msgid "Add-ons marked settled by %1$s on %2$s."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:195
+msgid "(then choose \"Undo settled add-ons\" in Order actions)"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:208
+msgid "(its add-ons could not be added: then choose \"Mark add-ons settled\" in Order actions)"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:244
+msgid "You are not allowed to mark add-ons settled."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:248
+msgid "The page had expired, so no add-ons were marked settled. Reload the order and try again."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:273
+msgid "Tick the add-on lines to mark settled in the items list, then choose \"Mark add-ons settled\" again."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:277
+msgid "This order is being fulfilled right now, so no add-ons were marked settled. Try again in a few minutes."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:282
+#: src/Integrations/WooCommerce/AddonSettlement.php:461
+msgid "That order no longer exists."
+msgstr ""
+
+#. translators: 1: line ids, 2: licence label
+#: src/Integrations/WooCommerce/AddonSettlement.php:312
+#, php-format
+msgid "Add-on lines #%1$s, which an earlier attempt of this order left on %2$s without recording them, are recorded on no line and stay on the licence: remove them on the licence screen if they should go."
+msgstr ""
+
+#. translators: 1: order line name, 2: user name, 3: the note
+#: src/Integrations/WooCommerce/AddonSettlement.php:338
+#, php-format
+msgid "WPLM: add-ons on line \"%1$s\" marked settled by %2$s: %3$s."
+msgstr ""
+
+#. translators: 1: order line name, 2: user name
+#: src/Integrations/WooCommerce/AddonSettlement.php:345
+#, php-format
+msgid "WPLM: add-ons on line \"%1$s\" marked settled by %2$s."
+msgstr ""
+
+#. translators: %d: subscription id
+#: src/Integrations/WooCommerce/AddonSettlement.php:352
+#, php-format
+msgid "Settling added, removed, billed and refunded nothing; the line no longer holds its modules or add-ons cycle and is never added later. Its add-ons subscription #%d never billed and was cancelled."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:355
+msgid "Settling added, removed, billed and refunded nothing; the line no longer holds its modules or add-ons cycle and is never added later."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:367
+msgid "WPLM: every line of this order is now done."
+msgstr ""
+
+#. translators: %s: order line names
+#: src/Integrations/WooCommerce/AddonSettlement.php:376
+#, php-format
+msgid "The add-ons of these lines are on the licence already, written by an earlier attempt that was cut off before recording them, so they were not marked settled: %s. Set the order to Completed again to record them."
+msgstr ""
+
+#. translators: %s: order line names
+#: src/Integrations/WooCommerce/AddonSettlement.php:380
+#, php-format
+msgid "These lines have no add-ons waiting to be added, so they were not marked settled: %s."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:386
+msgid "Add-ons marked settled."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:421
+msgid "You are not allowed to undo settled add-ons."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:425
+msgid "The page had expired, so no settled add-ons were reopened. Reload the order and try again."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:452
+msgid "Tick the settled add-on lines to reopen in the items list, then choose \"Undo settled add-ons\" again."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:456
+msgid "This order is being fulfilled right now, so no settled add-ons were reopened. Try again in a few minutes."
+msgstr ""
+
+#. translators: 1: order line name, 2: user name, 3: the note
+#: src/Integrations/WooCommerce/AddonSettlement.php:492
+#, php-format
+msgid "WPLM: settled add-ons on line \"%1$s\" reopened by %2$s: %3$s — set the order to Completed again to add them."
+msgstr ""
+
+#. translators: 1: order line name, 2: user name
+#: src/Integrations/WooCommerce/AddonSettlement.php:499
+#, php-format
+msgid "WPLM: settled add-ons on line \"%1$s\" reopened by %2$s — set the order to Completed again to add them."
+msgstr ""
+
+#. translators: %s: order line ids
+#: src/Integrations/WooCommerce/AddonSettlement.php:517
+#, php-format
+msgid "These are not lines of this order, so they were not reopened: %s."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:522
+msgid "Settled add-ons reopened. Set the order to Completed again to add them."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AddonSettlement.php:523
+msgid "Those lines were not settled: nothing to undo."
+msgstr ""
+
+#. translators: %d: user id
+#: src/Integrations/WooCommerce/AddonSettlement.php:552
+#, php-format
+msgid "user #%d"
+msgstr ""
+
+#. translators: %d: user id
+#: src/Integrations/WooCommerce/AddonSettlement.php:552
+#: src/Integrations/WooCommerce/AgreedAmount.php:1294
+msgid "an unknown user"
+msgstr ""
+
+#. translators: 1: product name, 2: agreed share, 3: the total it was given
+#: src/Integrations/WooCommerce/AgreedAmount.php:216
+#, php-format
+msgid "\"%1$s\" kept at its agreed share %2$s (its total was set to %3$s)."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:234
+msgid "WPLM:"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:234
+msgid "An issued order's agreed amount changes only through \"Change agreed amount\"."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:285
+msgid "The agreed amount is set on the order screen only."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:503
+msgid "the agreed amount must be saved again on the order screen: it was not saved there, was changed since, or the site's security keys changed"
+msgstr ""
+
+#. translators: %s: what does not match
+#: src/Integrations/WooCommerce/AgreedAmount.php:518
+#, php-format
+msgid "the order no longer matches its agreed amount (%s). Set the agreed amount again on the order screen, or clear it"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:525
+msgid "this line's licence type or add-ons changed"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:534
+msgid "a licence line's total was changed after it was set"
+msgstr ""
+
+#. translators: %s: the lines that refuse it, and why
+#: src/Integrations/WooCommerce/AgreedAmount.php:571
+#, php-format
+msgid "The agreed amount cannot be set: %s. Clear the agreed amount to sell at list price."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:574
+msgid "The agreed amount must be a number of 0 or more."
+msgstr ""
+
+#. translators: 1: amount, 2: list total per billing period
+#: src/Integrations/WooCommerce/AgreedAmount.php:586
+#, php-format
+msgid "The agreed amount (%1$s) is more than the list price of the order's licences and add-ons per billing period (%2$s); sign-up fees are waived."
+msgstr ""
+
+#. translators: 1: amount, 2: list total
+#: src/Integrations/WooCommerce/AgreedAmount.php:588
+#, php-format
+msgid "The agreed amount (%1$s) is more than the list price of the order's licences and add-ons (%2$s)."
+msgstr ""
+
+#. translators: %s: what would renew free
+#: src/Integrations/WooCommerce/AgreedAmount.php:607
+#, php-format
+msgid "The agreed amount would leave %s free, and it renews: every renewal invoice would be for nothing. Enter more."
+msgstr ""
+
+#. translators: 1: agreed amount, 2: amount received, 3: balance due
+#: src/Integrations/WooCommerce/AgreedAmount.php:689
+#, php-format
+msgid "Agreed %1$s · Received %2$s · Balance due %3$s"
+msgstr ""
+
+#. translators: %s: why the line cannot take an agreed amount
+#: src/Integrations/WooCommerce/AgreedAmount.php:736
+#, php-format
+msgid "Agreed amount: not available for this order, because %s."
+msgstr ""
+
+#. translators: %s: the share stored on the line
+#: src/Integrations/WooCommerce/AgreedAmount.php:741
+#, php-format
+msgid "A share of %s is still stored: clear the agreed amount in the order totals, or the licence is not issued."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:750
+msgid "Share of the agreed amount:"
+msgstr ""
+
+#. translators: 1: the line's share, 2: its list price
+#: src/Integrations/WooCommerce/AgreedAmount.php:754
+#, php-format
+msgid "%1$s (list %2$s)."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:760
+msgid "Locked: the licence is issued."
+msgstr ""
+
+#. translators: 1: product name, 2: reason
+#: src/Integrations/WooCommerce/AgreedAmount.php:787
+#: src/Integrations/WooCommerce/AgreedAmount.php:1371
+#, php-format
+msgid "\"%1$s\": %2$s"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:817
+#: src/Integrations/WooCommerce/AgreedAmount.php:967
+msgid "Agreed:"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:818
+#: src/Integrations/WooCommerce/AgreedAmount.php:971
+msgid "Received:"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:819
+#: src/Integrations/WooCommerce/AgreedAmount.php:975
+msgid "Balance due:"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:828
+msgid "Agreed amount for licences and add-ons (what the customer pays for them):"
+msgstr ""
+
+#. translators: 1: agreed amount, 2: list total
+#: src/Integrations/WooCommerce/AgreedAmount.php:832
+#, php-format
+msgid "%1$s (list %2$s). Locked: the licence is issued."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:833
+msgid "List price. Locked: the licence is issued."
+msgstr ""
+
+#. translators: %s: the lines that refuse it, and why
+#: src/Integrations/WooCommerce/AgreedAmount.php:856
+#, php-format
+msgid "Not available: %s."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:858
+msgid "Clear the field to sell at list price; until then the licence is not issued."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:862
+msgid "Leave blank for list price. Other lines and shipping are added on top."
+msgstr ""
+
+#. translators: %s: list total of the order's licences and add-ons
+#: src/Integrations/WooCommerce/AgreedAmount.php:864
+#: src/Integrations/WooCommerce/AgreedAmount.php:916
+#, php-format
+msgid "List %s, licences and add-ons."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:865
+msgid "The discount is spread over the licences and add-ons by their list prices; renewals bill the discounted prices."
+msgstr ""
+
+#. translators: %s: most it can be agreed at
+#: src/Integrations/WooCommerce/AgreedAmount.php:869
+#: src/Integrations/WooCommerce/AgreedAmount.php:921
+#, php-format
+msgid "Sign-up fees are waived; at most %s."
+msgstr ""
+
+#. translators: %s: the issued licences' shares
+#: src/Integrations/WooCommerce/AgreedAmount.php:873
+#, php-format
+msgid "Licences already issued keep their shares (%s): the amount includes them."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:882
+msgid "Amount received (blank = paid in full):"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:898
+msgid "Change agreed amount"
+msgstr ""
+
+#. translators: %s: the lines that refuse it, and why
+#: src/Integrations/WooCommerce/AgreedAmount.php:901
+#, php-format
+msgid "Cannot be changed: %s."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:917
+msgid "The order total (a free trial's line keeps what it charged) and what its subscriptions bill from the next renewal change; no licence is issued again and no Completed email is sent."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:928
+msgid "I understand this changes the order total and future renewals"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:929
+msgid "Email the customer the updated invoice"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:1048
+msgid "The order was not marked Completed: fix the amount above, then complete it."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:1088
+#: src/Integrations/WooCommerce/AgreedAmount.php:2124
+msgid "Amount received"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:1141
+#: src/Integrations/WooCommerce/AgreedAmount.php:1738
+msgid "The agreed amount"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:1144
+msgid "The agreed amount was not changed: tick \"I understand this changes the order total and future renewals\" to change it."
+msgstr ""
+
+#. translators: %s: the lines that refuse it, and why
+#: src/Integrations/WooCommerce/AgreedAmount.php:1149
+#, php-format
+msgid "The agreed amount cannot be changed: %s."
+msgstr ""
+
+#. translators: 1: product name, 2: sign-up fee, 3: the line's share
+#: src/Integrations/WooCommerce/AgreedAmount.php:1170
+#, php-format
+msgid "\"%1$s\" was charged a sign-up fee of %2$s at checkout, and this amount would take the line to %3$s. Enter more, or change the renewal amount on the subscription screen (License Manager → Subscriptions → Recurring Amount)."
+msgstr ""
+
+#. translators: %s: agreed amount
+#: src/Integrations/WooCommerce/AgreedAmount.php:1184
+#, php-format
+msgid "The agreed amount is already %s: nothing changed."
+msgstr ""
+
+#. translators: 1: amount received, 2: the order total the change would leave
+#: src/Integrations/WooCommerce/AgreedAmount.php:1200
+#, php-format
+msgid "The agreed amount was not changed: the amount received (%1$s) is more than the order total it would leave (%2$s). Lower the amount received, or enter a higher agreed amount."
+msgstr ""
+
+#. translators: 1: product name, 2: what it charged at checkout, 3: renewal amount, 4: billing schedule
+#: src/Integrations/WooCommerce/AgreedAmount.php:1253
+#, php-format
+msgid "\"%1$s\" started with a free trial, so the order keeps what it charged at checkout (%2$s: nothing for the licence); its renewals bill %3$s, %4$s."
+msgstr ""
+
+#. translators: %s: coupon codes
+#: src/Integrations/WooCommerce/AgreedAmount.php:1276
+#, php-format
+msgid "The coupon (%s) stays on the order as it was at checkout; the agreed amount replaces the licence lines' price."
+msgstr ""
+
+#. translators: %s: new agreed amount
+#: src/Integrations/WooCommerce/AgreedAmount.php:1289
+#, php-format
+msgid "Agreed amount changed to %s."
+msgstr ""
+
+#. translators: 1: old amount, 2: new amount, 3: user, 4: list total
+#: src/Integrations/WooCommerce/AgreedAmount.php:1298
+#, php-format
+msgid "WPLM: Agreed amount changed from %1$s to %2$s by %3$s (list %4$s). No licence was issued again."
+msgstr ""
+
+#. translators: 1: product name, 2: sign-up fee
+#: src/Integrations/WooCommerce/AgreedAmount.php:1391
+#, php-format
+msgid "\"%1$s\": the sign-up fee charged at checkout is not recorded, so the licence type's current fee (%2$s) was taken off its list price."
+msgstr ""
+
+#. translators: 1: subscription id, 2: product name
+#: src/Integrations/WooCommerce/AgreedAmount.php:1498
+#, php-format
+msgid "Subscription #%1$d no longer bills the licence type of \"%2$s\" (it was changed since), so the agreed amount cannot be changed here. Change its Recurring Amount on the subscription screen."
+msgstr ""
+
+#. translators: %s: add-on label
+#: src/Integrations/WooCommerce/AgreedAmount.php:1524
+#, php-format
+msgid "%s is no longer billed on a subscription, so no renewal of it changed."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:1539
+msgid "has an adjustment item (its recurring amount was changed by hand before an add-on was added)"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:1542
+msgid "was switched to another plan since"
+msgstr ""
+
+#. translators: %s: billing schedule, e.g. "every year"
+#: src/Integrations/WooCommerce/AgreedAmount.php:1548
+#, php-format
+msgid "now bills %s, not as this order sold it"
+msgstr ""
+
+#. translators: 1: recurring amount, 2: what its items add up to
+#: src/Integrations/WooCommerce/AgreedAmount.php:1552
+#, php-format
+msgid "bills %1$s, set by hand (its items add up to %2$s)"
+msgstr ""
+
+#. translators: 1: subscription id, 2: why
+#: src/Integrations/WooCommerce/AgreedAmount.php:1556
+#, php-format
+msgid "Subscription #%1$d %2$s, so the agreed amount cannot be changed here. Change its Recurring Amount on the subscription screen."
+msgstr ""
+
+#. translators: 1: subscription id, 2: new recurring amount, 3: old recurring amount
+#: src/Integrations/WooCommerce/AgreedAmount.php:1584
+#, php-format
+msgid "Subscription #%1$d now bills %2$s from its next renewal (was %3$s)."
+msgstr ""
+
+#. translators: %s: renewal orders and their totals
+#: src/Integrations/WooCommerce/AgreedAmount.php:1646
+#, php-format
+msgid "Renewal orders already created and unpaid keep their old amounts: %s. Change or cancel them by hand."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:1683
+msgid "WPLM: the updated invoice was emailed to the customer."
+msgstr ""
+
+#. translators: 1: amount, 2: the issued licences' shares
+#: src/Integrations/WooCommerce/AgreedAmount.php:1744
+#, php-format
+msgid "The agreed amount (%1$s) is less than the shares of the licences already issued (%2$s), which cannot change."
+msgstr ""
+
+#. translators: 1: agreed amount, 2: list total
+#: src/Integrations/WooCommerce/AgreedAmount.php:1791
+#, php-format
+msgid "WPLM: Agreed amount %1$s for the licences and add-ons (list %2$s)."
+msgstr ""
+
+#. translators: %s: product name
+#: src/Integrations/WooCommerce/AgreedAmount.php:1828
+#, php-format
+msgid "The share of the licence already issued for \"%s\" cannot be confirmed (the agreed amount's signature no longer holds and the line does not show what it was sold at), so the agreed amount cannot be changed on this order."
+msgstr ""
+
+#. translators: 1: product name, 2: its share, 3: its list price
+#: src/Integrations/WooCommerce/AgreedAmount.php:1978
+#, php-format
+msgid "\"%1$s\": %2$s (list %3$s)"
+msgstr ""
+
+#. translators: %s: amount
+#: src/Integrations/WooCommerce/AgreedAmount.php:1985
+#, php-format
+msgid "licence type %s"
+msgstr ""
+
+#. translators: 1: renewal amount, 2: billing schedule
+#: src/Integrations/WooCommerce/AgreedAmount.php:1998
+#, php-format
+msgid "Renews at %1$s, %2$s."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:2000
+msgid "The sign-up fee is waived."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:2009
+msgid "The licence is paid once."
+msgstr ""
+
+#. translators: 1: renewal amount, 2: billing schedule
+#: src/Integrations/WooCommerce/AgreedAmount.php:2012
+#, php-format
+msgid "Its monthly / yearly add-ons renew at %1$s, %2$s."
+msgstr ""
+
+#. translators: %s: total at the checkout prices
+#: src/Integrations/WooCommerce/AgreedAmount.php:2085
+#, php-format
+msgid "WPLM: agreed amount removed: back to the prices of checkout (offer price where the line was sold at an offer) %s."
+msgstr ""
+
+#. translators: %s: list total
+#: src/Integrations/WooCommerce/AgreedAmount.php:2087
+#, php-format
+msgid "WPLM: agreed amount removed: back to list price %s."
+msgstr ""
+
+#. translators: 1: list total of the lines cleared, 2: the issued licences' shares
+#: src/Integrations/WooCommerce/AgreedAmount.php:2089
+#, php-format
+msgid "WPLM: agreed amount removed from the licences not yet issued (back to list price %1$s); those already issued keep their shares (%2$s)."
+msgstr ""
+
+#. translators: 1: amount received, 2: order total
+#: src/Integrations/WooCommerce/AgreedAmount.php:2109
+#, php-format
+msgid "Amount received (%1$s) is more than the order total (%2$s). Correct it."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AgreedAmount.php:2117
+msgid "WPLM: amount received cleared: the order is treated as paid in full."
+msgstr ""
+
+#. translators: 1: amount received, 2: order total
+#: src/Integrations/WooCommerce/AgreedAmount.php:2128
+#, php-format
+msgid "Amount received (%1$s) is more than the order total (%2$s)."
+msgstr ""
+
+#. translators: %s: "Agreed Rs 35,000 · Received Rs 10,000 · Balance due Rs 25,000"
+#: src/Integrations/WooCommerce/AgreedAmount.php:2136
+#, php-format
+msgid "WPLM: amount received recorded. %s"
+msgstr ""
+
+#. translators: %s: field name
+#: src/Integrations/WooCommerce/AgreedAmount.php:2174
+#, php-format
+msgid "%s must be a whole number of 0 or more (no decimals)."
+msgstr ""
+
+#. translators: 1: field name, 2: number of decimals
+#: src/Integrations/WooCommerce/AgreedAmount.php:2176
+#, php-format
+msgid "%1$s must be a number of 0 or more, with at most %2$d decimals."
+msgstr ""
+
+#. translators: 1: product name, 2: keys issued, 3: keys owed
+#: src/Integrations/WooCommerce/CheckoutHandler.php:224
+#, php-format
+msgid "WPLM: only %2$d of %3$d keys could be issued for \"%1$s\". Fix the cause, then set the order to Completed again to retry."
+msgstr ""
+
+#: src/Integrations/WooCommerce/MyAccountLicences.php:82
+msgid "That computer was not found on your licence."
+msgstr ""
+
+#: src/Integrations/WooCommerce/MyAccountLicences.php:86
+msgid "This licence is moved from the software itself."
+msgstr ""
+
+#. translators: %s: date
+#: src/Integrations/WooCommerce/MyAccountLicences.php:96
+#, php-format
+msgid "You can move it yourself again from %s."
+msgstr ""
+
+#. translators: %s: product name
+#: src/Integrations/WooCommerce/MyAccountLicences.php:102
+#, php-format
+msgid "The computer was removed from your licence. Now activate %s on the new computer with your licence key."
+msgstr ""
+
+#: src/Integrations/WooCommerce/MyAccountSubscriptions.php:85
+msgid "Security check failed."
+msgstr ""
+
+#. translators: %s: "30% off"
+#: src/Integrations/WooCommerce/OfferBanner.php:147
+#, php-format
+msgid "%s licences and add-ons. Renewals keep the offer price."
+msgstr ""
+
+#. translators: %s: "30% off"
+#: src/Integrations/WooCommerce/OfferBanner.php:149
+#, php-format
+msgid "%s licences. Renewals keep the offer price."
+msgstr ""
+
+#. translators: %s: end date and time in the site's time zone
+#: src/Integrations/WooCommerce/OfferBanner.php:180
+#, php-format
+msgid "Ends %s"
+msgstr ""
+
+#. translators: abbreviation for days in the countdown (3d)
+#: src/Integrations/WooCommerce/OfferBanner.php:183
+#: src/Integrations/WooCommerce/OfferBanner.php:206
+msgctxt "countdown days"
+msgid "d"
+msgstr ""
+
+#. translators: abbreviation for hours in the countdown (4h)
+#: src/Integrations/WooCommerce/OfferBanner.php:185
+#: src/Integrations/WooCommerce/OfferBanner.php:207
+msgctxt "countdown hours"
+msgid "h"
+msgstr ""
+
+#. translators: abbreviation for minutes in the countdown (12m)
+#: src/Integrations/WooCommerce/OfferBanner.php:187
+#: src/Integrations/WooCommerce/OfferBanner.php:208
+msgctxt "countdown minutes"
+msgid "m"
+msgstr ""
+
+#. translators: abbreviation for seconds in the countdown (9s)
+#: src/Integrations/WooCommerce/OfferBanner.php:189
+msgctxt "countdown seconds"
+msgid "s"
+msgstr ""
+
+#. translators: %s: offer name
+#: src/Integrations/WooCommerce/OfferCheckout.php:247
+#, php-format
+msgid "Your coupon saves you more than the %s on this licence, so the coupon is used instead. Offers and coupons do not combine."
+msgstr ""
+
+#. translators: 1: offer price per period, 2: schedule (every year)
+#: src/Integrations/WooCommerce/OfferCheckout.php:268
+#, php-format
+msgid "Renews at %1$s %2$s."
+msgstr ""
+
+#: src/Integrations/WooCommerce/OfferCheckout.php:271
+msgid "Nothing is charged for the trial; the offer price applies from the first payment after it."
+msgstr ""
+
+#. translators: 1: offer name, 2: product name
+#: src/Integrations/WooCommerce/OfferCheckout.php:298
+#, php-format
+msgid "The %1$s has ended, so \"%2$s\" is now at its list price. Please check your cart before you pay."
+msgstr ""
+
+#: src/Integrations/WooCommerce/OfferCheckout.php:299
+#: src/Integrations/WooCommerce/OfferCheckout.php:557
+#: src/Integrations/WooCommerce/OfferCheckout.php:701
+msgid "offer"
+msgstr ""
+
+#. translators: %s: offer name
+#: src/Integrations/WooCommerce/OfferCheckout.php:345
+#, php-format
+msgid "The %s has just ended, so your cart is now at list price. Please check it and place your order again."
+msgstr ""
+
+#. translators: %s: offer name
+#: src/Integrations/WooCommerce/OfferCheckout.php:556
+#, php-format
+msgid "The %s has ended, so this is now at its list price. Please check the price and order again."
+msgstr ""
+
+#. translators: 1: product name, 2: offer name
+#: src/Integrations/WooCommerce/OfferCheckout.php:699
+#, php-format
+msgid "WPLM: \"%1$s\" was not sold at the %2$s: its total no longer matches the offer price (a coupon or a change on the order screen since checkout). It is issued at list price, and renews at list price."
+msgstr ""
+
+#. translators: %s: offer name
+#: src/Integrations/WooCommerce/OfferCheckout.php:782
+#: src/Integrations/WooCommerce/OfferCheckout.php:828
+#, php-format
+msgid "%s discount:"
+msgstr ""
+
+#: src/Integrations/WooCommerce/OfferCheckout.php:789
+msgid "Discount:"
+msgstr ""
+
+#: src/Integrations/WooCommerce/OfferCheckout.php:793
+msgid "List price:"
+msgstr ""
+
+#: src/Integrations/WooCommerce/OfferCheckout.php:900
+msgid "An order's offer is recorded at checkout and cannot be changed."
+msgstr ""
+
+#: src/Integrations/WooCommerce/OrderEmailKeys.php:107
+msgid "Your Super Ledger setup"
+msgstr ""
+
+#. translators: %s: order number
+#: src/Integrations/WooCommerce/OrderEmailKeys.php:111
+#, php-format
+msgid "Order %s. Keep this sheet — it is everything needed to set up."
+msgstr ""
+
+#: src/Integrations/WooCommerce/OrderEmailKeys.php:185
+msgid "Your Super Ledger licence"
+msgstr ""
+
+#: src/Integrations/WooCommerce/OrderEmailKeys.php:186
+msgid "Your licence key and setup details are in the PDF attached to this email. Keep it safe — it is everything needed to set up."
+msgstr ""
+
+#. translators: 1: "licence ending ABCD", 2: what was added
+#: src/Integrations/WooCommerce/OrderEmailKeys.php:231
+#, php-format
+msgid "Added to your %1$s: %2$s."
+msgstr ""
+
+#: src/Integrations/WooCommerce/OrderEmailKeys.php:239
+msgid "Added to your licence"
+msgstr ""
+
+#: src/Integrations/WooCommerce/OrderEmailKeys.php:240
+msgid "Your licence key stays the same. Each computer picks up the change the next time it checks in."
+msgstr ""
+
+#: src/Integrations/WooCommerce/OrderMetaBox.php:63
+msgid "Licence keys"
+msgstr ""
+
+#. translators: 1: subscription ID, 2: product name
+#: src/Integrations/WooCommerce/OrderMetaBox.php:129
+#, php-format
+msgid "Subscription #%1$d (%2$s)"
+msgstr ""
+
+#: src/Integrations/WooCommerce/OrderMetaBox.php:136
+msgid "No licence keys issued for this order."
+msgstr ""
+
+#: src/Integrations/WooCommerce/OrderMetaBox.php:177
+msgid "Revoke this license key?"
+msgstr ""
+
+#: src/Integrations/WooCommerce/OrderMetaBox.php:181
+msgid "Resend"
+msgstr ""
+
+#: src/Integrations/WooCommerce/OrderMetaBox.php:198
+#: src/Integrations/WooCommerce/OrderMetaBox.php:224
+msgid "Insufficient permissions."
+msgstr ""
+
+#: src/Integrations/WooCommerce/OrderMetaBox.php:238
+msgid "Your License Key (Resent)"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:220
+msgid "Choose a license type"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:361
+msgid "Monthly"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:362
+msgid "Yearly"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:366
+msgid "Pay the monthly / yearly add-ons:"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:379
+msgid "Billed the way this licence's other monthly / yearly add-ons are, or will be once an order not completed yet is."
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:393
+msgid "/ month"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:394
+msgid "/ year"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:429
+#: src/Integrations/WooCommerce/PlanCheckout.php:1236
+#: src/Integrations/WooCommerce/PlanCheckout.php:1361
+#: src/Integrations/WooCommerce/PlanCheckout.php:1534
+#: src/Integrations/WooCommerce/PlanCheckout.php:2039
+#: src/Integrations/WooCommerce/PlanCheckout.php:2186
+#: src/Integrations/WooCommerce/PlanCheckout.php:2213
+#: src/Services/AddonService.php:1706
+msgid "Add-ons"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:453
+msgid "each"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:517
+msgid "Add to licence"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:538
+msgid "Choose an add-on"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:563
+msgid "None — only the add-ons ticked below"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:660
+#: src/Integrations/WooCommerce/PlanCheckout.php:1014
+#: src/Integrations/WooCommerce/PlanCheckout.php:1390
+#: src/Services/AddonService.php:265
+msgid "Log in to add this to your licence."
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:666
+msgid "None of your licences can take this add-on. Add-ons are added to an active licence billed the same way (monthly, yearly or lifetime)."
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:695
+msgid "paid now in full, then billed with your plan"
+msgstr ""
+
+#. translators: %d: days
+#: src/Integrations/WooCommerce/PlanCheckout.php:699
+#, php-format
+msgid "one-time, %d days"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:701
+#: src/Integrations/WooCommerce/PlanCheckout.php:706
+msgid "one-time, lifetime"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:707
+msgid "one-time"
+msgstr ""
+
+#. translators: 1: interval number, 2: period
+#. translators: 1: number of periods, 2: period name (plural)
+#: src/Integrations/WooCommerce/PlanCheckout.php:714
+#: src/Services/AddonService.php:2879
+#, php-format
+msgid "every %1$d %2$s"
+msgstr ""
+
+#. translators: %s: period
+#: src/Integrations/WooCommerce/PlanCheckout.php:720
+#, php-format
+msgid "per %s"
+msgstr ""
+
+#. translators: %d: trial days
+#: src/Integrations/WooCommerce/PlanCheckout.php:727
+#, php-format
+msgid "· %d-day free trial"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:731
+msgid "sign-up fee"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:776
+msgid "From"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:938
+msgid "Choose either an add-on above or the add-ons ticked below, not both. Add them to the cart one at a time."
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:970
+msgid "Choose an add-on, or tick at least one add-on, before adding to cart."
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:974
+#: src/Integrations/WooCommerce/PlanCheckout.php:1400
+msgid "Please choose a license type before adding to cart."
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:1018
+#: src/Integrations/WooCommerce/PlanCheckout.php:1394
+msgid "Choose which of your licences to add this to."
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:1218
+#: src/Integrations/WooCommerce/PlanCheckout.php:1231
+#: src/Integrations/WooCommerce/PlanCheckout.php:1253
+#: src/Integrations/WooCommerce/PlanCheckout.php:1291
+#: src/Integrations/WooCommerce/PlanCheckout.php:1353
+#: src/Integrations/WooCommerce/PlanCheckout.php:2914
+msgid "License Type"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:1241
+#: src/Integrations/WooCommerce/PlanCheckout.php:1258
+#: src/Integrations/WooCommerce/PlanCheckout.php:1300
+#: src/Integrations/WooCommerce/PlanCheckout.php:1357
+msgid "Added to"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:1253
+#: src/Integrations/WooCommerce/SelfServiceRenewal.php:437
+msgid "Add-on"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:1373
+msgid "These add-ons cannot be bought right now. Please contact us."
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:1405
+#: src/Rest/Controllers/OffersController.php:152
+msgid "Add-ons cannot be added to this licence type."
+msgstr ""
+
+#. translators: 1: order number, 2: licence label (licence ending ABCD), 3: billing schedule (every month)
+#: src/Integrations/WooCommerce/PlanCheckout.php:1437
+#, php-format
+msgid "The monthly / yearly add-ons of your order #%1$s are still being added to your %2$s, billed %3$s. One licence's monthly / yearly add-ons are billed one way: choose the same, or contact us."
+msgstr ""
+
+#. translators: 1: order number, 2: licence label (licence ending ABCD), 3: billing schedule (every month)
+#: src/Integrations/WooCommerce/PlanCheckout.php:1439
+#, php-format
+msgid "Your order #%1$s, not completed yet, adds monthly / yearly add-ons to your %2$s billed %3$s. One licence's monthly / yearly add-ons are billed one way: choose the same, or cancel that order first."
+msgstr ""
+
+#. translators: 1: licence label (licence ending ABCD), 2: billing schedule (every month)
+#: src/Integrations/WooCommerce/PlanCheckout.php:1624
+#, php-format
+msgid "Your cart already has add-ons for your %1$s billed %2$s. One licence's monthly / yearly add-ons are billed one way: choose the same, or remove the other line first."
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:1625
+#: src/Integrations/WooCommerce/PlanCheckout.php:1704
+msgid "licence"
+msgstr ""
+
+#. translators: 1: module names, 2: "licence ending ABCD"
+#: src/Integrations/WooCommerce/PlanCheckout.php:1702
+#, php-format
+msgid "%1$s is already in your cart for your %2$s. Remove one: it would be billed twice."
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:1769
+msgid "WPLM: another fulfilment of this order is in progress, so this one did nothing. If no licence or add-on appears, set the order to Completed again after 5 minutes."
+msgstr ""
+
+#. translators: 1: product name, 2: error message
+#. translators: 1: package name, 2: error message
+#: src/Integrations/WooCommerce/PlanCheckout.php:1843
+#: src/Integrations/WooCommerce/PlanCheckout.php:1942
+#: src/Integrations/WooCommerce/PlanCheckout.php:1998
+#: src/Integrations/WooCommerce/PlanCheckout.php:2031
+#, php-format
+msgid "WPLM: a licence could not be issued for \"%1$s\" — %2$s. Fix the cause, then set the order to Completed again to retry."
+msgstr ""
+
+#. translators: %d: package id
+#: src/Integrations/WooCommerce/PlanCheckout.php:1883
+#, php-format
+msgid "WPLM: a licence could not be issued — package %d no longer exists."
+msgstr ""
+
+#. translators: 1: add-on name, 2: error message
+#: src/Integrations/WooCommerce/PlanCheckout.php:1911
+#, php-format
+msgid "WPLM: the add-on \"%1$s\" could not be added — %2$s. A retry cannot add it: refund this line, or use Mark add-ons settled."
+msgstr ""
+
+#. translators: 1: add-on name, 2: error message
+#: src/Integrations/WooCommerce/PlanCheckout.php:1913
+#, php-format
+msgid "WPLM: the add-on \"%1$s\" could not be added — %2$s. Fix the cause, then set the order to Completed again to retry."
+msgstr ""
+
+#. translators: 1: package name, 2: error message
+#: src/Integrations/WooCommerce/PlanCheckout.php:2057
+#, php-format
+msgid "WPLM: the licence for \"%1$s\" was issued, but its add-ons could not be added — %2$s. A retry cannot add them: use Mark add-ons settled, and refund the add-ons' part of this line if it is owed (that refund alone does not close the line)."
+msgstr ""
+
+#. translators: 1: package name, 2: error message
+#: src/Integrations/WooCommerce/PlanCheckout.php:2059
+#, php-format
+msgid "WPLM: the licence for \"%1$s\" was issued, but its add-ons could not be added — %2$s. Fix the cause, then set the order to Completed again: only the add-ons are added, no second key is issued."
+msgstr ""
+
+#. translators: 1: subscription id, 2: paid-through day
+#: src/Integrations/WooCommerce/PlanCheckout.php:2128
+#, php-format
+msgid "WPLM: these add-ons joined the licence's add-ons subscription #%1$d, which was already billing: they are paid through %2$s and renew with it. They were paid for a full period: refund the difference by hand if that was not intended."
+msgstr ""
+
+#. translators: 1: subscription id, 2: cycle
+#: src/Integrations/WooCommerce/PlanCheckout.php:2159
+#: src/Services/AddonService.php:1941
+#, php-format
+msgid "the licence's add-ons are billed on subscription #%1$d every %2$s; these were priced otherwise. Nothing was added"
+msgstr ""
+
+#. translators: 1: what was bought, 2: error message
+#: src/Integrations/WooCommerce/PlanCheckout.php:2210
+#, php-format
+msgid "WPLM: the add-ons \"%1$s\" could not be added — %2$s. A retry cannot add them: refund this line, or use Mark add-ons settled."
+msgstr ""
+
+#. translators: 1: what was bought, 2: error message
+#: src/Integrations/WooCommerce/PlanCheckout.php:2212
+#, php-format
+msgid "WPLM: the add-ons \"%1$s\" could not be added — %2$s. Fix the cause, then set the order to Completed again to retry."
+msgstr ""
+
+#. translators: %s: what the line adds
+#: src/Integrations/WooCommerce/PlanCheckout.php:2243
+#, php-format
+msgid "WPLM: \"%s\" was refunded in full, so it was not added. Nothing is billed for it."
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:2291
+msgid "WPLM: partial refund — the licence and its add-on lines are unchanged. If an add-on should go, remove its line on the licence screen (its billing goes with it)."
+msgstr ""
+
+#. translators: 1: product name, 2: offer name, 3: offer price, 4: list price
+#: src/Integrations/WooCommerce/PlanCheckout.php:2544
+#, php-format
+msgid "WPLM: \"%1$s\" was issued at the %2$s price: %3$s (list %4$s). A monthly or yearly licence renews at it."
+msgstr ""
+
+#. translators: 1: offer name, 2: offer id, 3: order number
+#: src/Integrations/WooCommerce/PlanCheckout.php:2560
+#, php-format
+msgid "Sold at the %1$s (offer #%2$d) on order #%3$s: it renews at the offer price."
+msgstr ""
+
+#. translators: %d: package id
+#: src/Integrations/WooCommerce/PlanCheckout.php:2656
+#, php-format
+msgid "its licence type (package %d) no longer exists"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:2660
+#: src/Integrations/WooCommerce/PlanCheckout.php:2688
+msgid "it adds to a licence the customer already has. An agreed amount is for a new licence only"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:2665
+msgid "the add-ons bought on this line are unreadable"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:2694
+msgid "its quantity is not 1. Set the quantity to 1 first"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:2697
+msgid "its licence type starts with a free trial. Change the recurring amount on the subscription instead, once it exists"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:2700
+msgid "the order has a coupon. Remove the coupon first: the agreed amount is the whole discount"
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:2745
+#: src/Integrations/WooCommerce/PlanCheckout.php:2876
+msgid "This plan cannot be bought right now. Please contact us."
+msgstr ""
+
+#: src/Integrations/WooCommerce/PlanCheckout.php:2856
+msgid "Your plan"
+msgstr ""
+
+#: src/Integrations/WooCommerce/ProductPanel.php:36
+msgid "Licensing"
+msgstr ""
+
+#: src/Integrations/WooCommerce/ProductPanel.php:60
+msgid "Subscription Plan"
+msgstr ""
+
+#: src/Integrations/WooCommerce/ProductPanel.php:61
+msgid "Assign a reusable plan. Customers choose one of its license types on the product page. Leave as “None” to use the simple licensing fields below."
+msgstr ""
+
+#: src/Integrations/WooCommerce/ProductPanel.php:72
+msgid "Enable Licensing"
+msgstr ""
+
+#: src/Integrations/WooCommerce/ProductPanel.php:73
+msgid "Issue a license key when this product is purchased (for products NOT using a plan)."
+msgstr ""
+
+#: src/Integrations/WooCommerce/ProductPanel.php:80
+msgid "Key Source"
+msgstr ""
+
+#: src/Integrations/WooCommerce/ProductPanel.php:82
+msgid "Generate from generator"
+msgstr ""
+
+#: src/Integrations/WooCommerce/ProductPanel.php:83
+msgid "Draw from existing pool"
+msgstr ""
+
+#: src/Integrations/WooCommerce/ProductPanel.php:92
+msgid "The WPLM generator used to produce keys for this product."
+msgstr ""
+
+#: src/Integrations/WooCommerce/ProductPanel.php:100
+msgid "Max Activations (seats)"
+msgstr ""
+
+#: src/Integrations/WooCommerce/ProductPanel.php:101
+msgid "Leave empty to use the generator default."
+msgstr ""
+
+#: src/Integrations/WooCommerce/ProductPanel.php:111
+msgid "Days from first activation. Leave empty for no relative expiry."
+msgstr ""
+
+#: src/Integrations/WooCommerce/ProductPanel.php:120
+msgid "Single key, quantity = seats"
+msgstr ""
+
+#: src/Integrations/WooCommerce/ProductPanel.php:121
+msgid "Issue one key with max activations = order quantity, instead of one key per unit."
+msgstr ""
+
+#: src/Integrations/WooCommerce/ProductPanel.php:130
+msgid "— Use global default —"
+msgstr ""
+
+#: src/Integrations/WooCommerce/ProductPanel.php:131
+msgid "Deny (hard limit)"
+msgstr ""
+
+#: src/Integrations/WooCommerce/ProductPanel.php:132
+msgid "Allow 1.25× seats"
+msgstr ""
+
+#: src/Integrations/WooCommerce/ProductPanel.php:133
+msgid "Allow 2× seats"
+msgstr ""
+
+#: src/Integrations/WooCommerce/ProductPanel.php:166
+msgid "— Select a generator —"
+msgstr ""
+
+#: src/Integrations/WooCommerce/ProductPanel.php:181
+msgid "— No generators yet — create one under Licenses → Generators —"
+msgstr ""
+
+#: src/Integrations/WooCommerce/ProductPanel.php:193
+msgid "— None (no subscription plan) —"
+msgstr ""
+
+#. translators: %s: plan name
+#: src/Integrations/WooCommerce/ProductPanel.php:200
+#, php-format
+msgid "%s (built at purchase)"
+msgstr ""
+
+#. translators: %s: plan name
+#: src/Integrations/WooCommerce/ProductPanel.php:206
+#, php-format
+msgid "%s (add-ons priced by a plugin)"
+msgstr ""
+
+#. translators: 1: plan name, 2: number of license types
+#: src/Integrations/WooCommerce/ProductPanel.php:211
+#, php-format
+msgid "%1$s (%2$d license type)"
+msgid_plural "%1$s (%2$d license types)"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: paid-through date (UTC)
+#: src/Integrations/WooCommerce/SelfServiceRenewal.php:163
+#, php-format
+msgid "WPLM: renewal invoice for the period after %s (UTC), sent to the customer."
+msgstr ""
+
+#: src/Integrations/WooCommerce/SelfServiceRenewal.php:257
+msgid "License Renewal"
+msgstr ""
+
+#: src/Integrations/WooCommerce/SelfServiceRenewal.php:309
+msgid "WPLM: this renewal could not be applied — its subscription no longer exists."
+msgstr ""
+
+#. translators: %s: new paid-through date (UTC)
+#: src/Integrations/WooCommerce/SelfServiceRenewal.php:336
+#, php-format
+msgid "WPLM: renewal applied — licence paid through %s (UTC)."
+msgstr ""
+
+#. translators: %s: new inclusive paid-through date (site time zone)
+#: src/Integrations/WooCommerce/SelfServiceRenewal.php:339
+#, php-format
+msgid "WPLM: renewal applied — modules paid through %s. The customer unlocks at the next check-in."
+msgstr ""
+
+#: src/Integrations/WooCommerce/SelfServiceRenewal.php:341
+msgid "WPLM: renewal applied."
+msgstr ""
+
+#. translators: 1: quantity, 2: add-on name
+#: src/Integrations/WooCommerce/SelfServiceRenewal.php:441
+#, php-format
+msgid "%1$d × %2$s"
+msgstr ""
+
+#. translators: 1: add-on, 2: "Add-ons for licence ending ABCD"
+#: src/Integrations/WooCommerce/SelfServiceRenewal.php:445
+#, php-format
+msgid "%1$s — %2$s"
+msgstr ""
+
+#: src/Integrations/WooCommerce/SubscriptionMailer.php:52
+msgid "Your subscription is active"
+msgstr ""
+
+#: src/Integrations/WooCommerce/SubscriptionMailer.php:65
+msgid "Your subscription renewal was processed"
+msgstr ""
+
+#: src/Integrations/WooCommerce/SubscriptionMailer.php:81
+msgid "Action required: subscription payment failed"
+msgstr ""
+
+#: src/Integrations/WooCommerce/SubscriptionMailer.php:97
+msgid "Your subscription has been cancelled"
+msgstr ""
+
+#: src/Licensing/CheckInService.php:148
+#: src/Services/HeartbeatService.php:77
+msgid "No matching device activation found."
+msgstr ""
+
+#: src/Licensing/CheckInService.php:151
+#: src/Services/HeartbeatService.php:86
+msgid "This device activation is not active."
+msgstr ""
+
+#: src/Licensing/CheckInService.php:183
+#: src/Rest/Controllers/ValidationController.php:233
+#: src/Rest/Controllers/ValidationController.php:252
+#: src/Services/ActivationService.php:382
+msgid "No matching device activation found for this license."
+msgstr ""
+
+#. translators: 1: move limit, 2: days
+#: src/Licensing/CheckInService.php:196
+#, php-format
+msgid "This licence has been moved %1$d times in the last %2$d days. Contact support to move it again."
+msgstr ""
+
+#: src/Licensing/CheckInService.php:276
+#: src/Services/ActivationService.php:90
+#: src/Services/ActivationService.php:369
+msgid "License key not found."
+msgstr ""
+
+#: src/Licensing/CheckInService.php:343
+#: src/Licensing/TokenV2Service.php:84
+msgid "The device fingerprint must be 64 lowercase hex characters."
+msgstr ""
+
+#: src/Licensing/CheckInService.php:364
+msgid "Too many check-ins from this device. Try again later."
+msgstr ""
+
+#. translators: 1: product name, 2: date
+#: src/Licensing/LapseNoticeService.php:244
+#, php-format
+msgid "Your %1$s will become read-only on %2$s"
+msgstr ""
+
+#. translators: 1: module names, 2: product name, 3: date
+#: src/Licensing/LapseNoticeService.php:247
+#, php-format
+msgid "%1$s in your %2$s will become read-only on %3$s"
+msgstr ""
+
+#. translators: 1: minimum days, 2: maximum days
+#: src/Licensing/OfflineCodeService.php:69
+#, php-format
+msgid "Choose between %1$d and %2$d days."
+msgstr ""
+
+#: src/Licensing/OfflineCodeService.php:77
+#: src/Rest/Controllers/MachinesController.php:129
+#: src/Services/ActivationService.php:438
+msgid "Machine not found."
+msgstr ""
+
+#: src/Licensing/OfflineCodeService.php:80
+#: src/Licensing/TokenV2Service.php:72
+msgid "This licence does not use entitlement tokens."
+msgstr ""
+
+#: src/Licensing/OfflineCodeService.php:85
+msgid "This computer has not checked in since the licence server was upgraded, so its code cannot be bound to it yet. It must connect to the internet once."
+msgstr ""
+
+#: src/Licensing/TokenV2Service.php:75
+#: src/Services/ActivationService.php:499
+msgid "This license has been revoked."
+msgstr ""
+
+#: src/Licensing/TokenV2Service.php:78
+#: src/Services/ActivationService.php:506
+msgid "This license has been permanently terminated."
+msgstr ""
+
+#: src/Licensing/TokenV2Service.php:81
+msgid "This device is not activated on this licence."
+msgstr ""
+
+#: src/Licensing/TokenV2Service.php:87
+msgid "The device fingerprint does not match this activation."
+msgstr ""
+
+#: src/Models/Subscription.php:95
+msgid "Pending Cancellation"
+msgstr ""
+
+#. translators: %s: comma-separated option names
+#: src/Plugin.php:649
+#, php-format
+msgid "WP License Manager cannot sign, encrypt or validate licences: missing or invalid secret(s) %s. Restore them from your backup (or define them in wp-config.php). Regenerating the signing keypair invalidates every issued token."
+msgstr ""
+
+#: src/Rest/Controllers/ApiKeysController.php:114
+#: src/Rest/Controllers/ApiKeysController.php:159
+#: src/Services/ApiKeyService.php:98
+msgid "API key not found."
+msgstr ""
+
+#: src/Rest/Controllers/GeneratorsController.php:146
+#: src/Rest/Controllers/GeneratorsController.php:171
+#: src/Rest/Controllers/GeneratorsController.php:201
+msgid "Generator not found."
+msgstr ""
+
+#: src/Rest/Controllers/GeneratorsController.php:207
+msgid "Failed to delete generator."
+msgstr ""
+
+#: src/Rest/Controllers/LicensesController.php:213
+msgid "Either key_string or a valid generator_id is required."
+msgstr ""
+
+#: src/Rest/Controllers/LicensesController.php:264
+#: src/Rest/Controllers/LicensesController.php:288
+#: src/Rest/Controllers/LicensesController.php:343
+#: src/Rest/Controllers/LicensesController.php:388
+#: src/Rest/Controllers/LicensesController.php:540
+#: src/Rest/Controllers/MachinesController.php:96
+#: src/Rest/Controllers/ReleasesController.php:194
+#: src/Rest/Controllers/ValidationController.php:299
+msgid "License not found."
+msgstr ""
+
+#: src/Rest/Controllers/LicensesController.php:316
+#: src/Rest/Controllers/SubscriptionsController.php:250
+#: src/Rest/Controllers/WebhooksController.php:228
+msgid "No updatable fields provided."
+msgstr ""
+
+#: src/Rest/Controllers/LicensesController.php:349
+msgid "Failed to delete license."
+msgstr ""
+
+#: src/Rest/Controllers/LicensesController.php:380
+msgid "expires_at is required."
+msgstr ""
+
+#: src/Rest/Controllers/LicensesController.php:497
+msgid "Pass confirm: true to permanently terminate a license."
+msgstr ""
+
+#: src/Rest/Controllers/OffersController.php:143
+msgid "That licence type cannot be bought."
+msgstr ""
+
+#: src/Rest/Controllers/ReleasesController.php:144
+msgid "product_id is required."
+msgstr ""
+
+#: src/Rest/Controllers/ReleasesController.php:149
+msgid "version is required."
+msgstr ""
+
+#: src/Rest/Controllers/ReleasesController.php:198
+msgid "License is not active."
+msgstr ""
+
+#: src/Rest/Controllers/ReleasesController.php:261
+msgid "Download token is required."
+msgstr ""
+
+#: src/Rest/Controllers/ReleasesController.php:269
+msgid "Download token is invalid or has been tampered with."
+msgstr ""
+
+#: src/Rest/Controllers/ReleasesController.php:274
+msgid "Download token has expired."
+msgstr ""
+
+#: src/Rest/Controllers/ReleasesController.php:279
+msgid "Download token is missing release reference."
+msgstr ""
+
+#: src/Rest/Controllers/ReleasesController.php:287
+msgid "Release not found."
+msgstr ""
+
+#: src/Rest/Controllers/ReleasesController.php:293
+msgid "No download file is attached to this release."
+msgstr ""
+
+#: src/Rest/Controllers/ValidationController.php:116
+#: src/Rest/Controllers/ValidationController.php:154
+msgid "license_key is required."
+msgstr ""
+
+#: src/Rest/Controllers/ValidationController.php:158
+msgid "fingerprint is required."
+msgstr ""
+
+#: src/Rest/Controllers/ValidationController.php:215
+#: src/Rest/Controllers/ValidationController.php:261
+msgid "license_key is required, with either fingerprint or machine_id."
+msgstr ""
+
+#: src/Rest/Controllers/ValidationController.php:291
+msgid "license_key and fingerprint are required."
+msgstr ""
+
+#: src/Rest/Controllers/WebhooksController.php:169
+msgid "No valid events provided. See /api-keys endpoint for allowed event names."
+msgstr ""
+
+#: src/Rest/Controllers/WebhooksController.php:188
+msgid "Failed to create webhook."
+msgstr ""
+
+#: src/Rest/Controllers/WebhooksController.php:252
+#: src/Rest/Controllers/WebhooksController.php:321
+msgid "Webhook not found."
+msgstr ""
+
+#: src/Services/ActivationService.php:105
+#: src/Services/ActivationService.php:513
+msgid "This license has expired."
+msgstr ""
+
+#: src/Services/ActivationService.php:117
+msgid "This device fingerprint is blacklisted."
+msgstr ""
+
+#: src/Services/ActivationService.php:127
+msgid "This IP address is blacklisted."
+msgstr ""
+
+#: src/Services/ActivationService.php:172
+msgid "This device has been revoked for this license."
+msgstr ""
+
+#: src/Services/ActivationService.php:195
+#: src/Services/ActivationService.php:255
+msgid "Maximum device activations reached for this license."
+msgstr ""
+
+#: src/Services/ActivationService.php:492
+msgid "This license is suspended."
+msgstr ""
+
+#: src/Services/ActivationService.php:521
+msgid "This license is not yet active."
+msgstr ""
+
+#: src/Services/AddonService.php:214
+msgid "This is not an add-on."
+msgstr ""
+
+#: src/Services/AddonService.php:218
+msgid "This add-on is for a different product than that licence."
+msgstr ""
+
+#. translators: %s: licence status, e.g. Suspended
+#: src/Services/AddonService.php:224
+#, php-format
+msgid "That licence is %s, so nothing can be added to it. Please contact us."
+msgstr ""
+
+#: src/Services/AddonService.php:268
+msgid "That licence is not on your account."
+msgstr ""
+
+#. translators: %s: add-on name
+#: src/Services/AddonService.php:295
+#, php-format
+msgid "\"%s\" adds modules, so it can only be added once."
+msgstr ""
+
+#. translators: 1: licence label, 2: module names
+#: src/Services/AddonService.php:498
+#, php-format
+msgid "%1$s already has %2$s (added since this order was placed, e.g. by another order). Nothing was added, and the licence stays as it is"
+msgstr ""
+
+#. translators: %s: "licence ending ABCD"
+#: src/Services/AddonService.php:609
+#, php-format
+msgid "Add-ons for %s"
+msgstr ""
+
+#. translators: %s: "licence ending ABCD"
+#: src/Services/AddonService.php:609
+msgid "Add-ons for a deleted licence"
+msgstr ""
+
+#. translators: 1: order number, 2: module names, 3: licence label (licence ending ABCD)
+#: src/Services/AddonService.php:885
+#, php-format
+msgid "Your order #%1$s is still adding %2$s to your %3$s. Please contact us."
+msgstr ""
+
+#. translators: 1: order number, 2: module names, 3: licence label (licence ending ABCD)
+#: src/Services/AddonService.php:887
+#, php-format
+msgid "Your order #%1$s, not completed yet, already adds %2$s to your %3$s. Wait for it to be completed, or ask us to cancel it."
+msgstr ""
+
+#: src/Services/AddonService.php:982
+msgid "They could not be added now, so this order cannot be paid: cancel it, and place a new order if you still want them."
+msgstr ""
+
+#. translators: %s: order number
+#: src/Services/AddonService.php:994
+#, php-format
+msgid "Your order #%s adds add-ons to a licence that no longer exists."
+msgstr ""
+
+#. translators: 1: order number, 2: licence label (licence ending ABCD)
+#: src/Services/AddonService.php:999
+#, php-format
+msgid "Your order #%1$s adds add-ons to your %2$s."
+msgstr ""
+
+#. translators: 1: order number, 2: licence label (licence ending ABCD), 3: billing schedule (every month)
+#: src/Services/AddonService.php:1006
+#, php-format
+msgid "Your order #%1$s adds monthly / yearly add-ons to your %2$s, billed %3$s."
+msgstr ""
+
+#. translators: %d: subscription id
+#: src/Services/AddonService.php:1011
+#, php-format
+msgid "They were sold against subscription #%d, which no longer bills them."
+msgstr ""
+
+#. translators: %s: billing schedule (every year)
+#: src/Services/AddonService.php:1016
+#, php-format
+msgid "That licence's monthly / yearly add-ons are now billed %s."
+msgstr ""
+
+#. translators: 1: order number, 2: billing schedule (every year)
+#: src/Services/AddonService.php:1027
+#, php-format
+msgid "Your paid order #%1$s adds them billed %2$s, and one licence's monthly / yearly add-ons are billed one way."
+msgstr ""
+
+#: src/Services/AddonService.php:1049
+msgid "The add-on bought is no longer sold."
+msgstr ""
+
+#: src/Services/AddonService.php:1064
+msgid "The add-ons they were bought from are no longer sold."
+msgstr ""
+
+#: src/Services/AddonService.php:1128
+msgid "The monthly / yearly add-ons of that licence are set to end at the end of their period. Renew them under My Account → Subscriptions first, then add this."
+msgstr ""
+
+#: src/Services/AddonService.php:1131
+msgid "The monthly / yearly add-ons of that licence have ended. Please contact us."
+msgstr ""
+
+#: src/Services/AddonService.php:1137
+msgid "The monthly / yearly add-ons of that licence are paused. Resume them under My Account → Subscriptions first, then add this."
+msgstr ""
+
+#: src/Services/AddonService.php:1140
+msgid "Pay the licence's add-ons renewal first, then add this."
+msgstr ""
+
+#. translators: 1: line ids, 2: licence label, 3: subscription id
+#: src/Services/AddonService.php:1328
+#, php-format
+msgid "an earlier attempt added lines #%1$s to %2$s and was cut off before recording them. They are on add-ons subscription #%3$d, which has ended, so they would never renew. Nothing was changed and nothing was added; the lines stay on the licence until the day they are paid through"
+msgstr ""
+
+#. translators: 1: what was added, 2: licence label
+#: src/Services/AddonService.php:1359
+#, php-format
+msgid "WPLM: %1$s had already been added to %2$s by an earlier attempt that was cut off before it was recorded. It is recorded now; nothing was added or billed twice."
+msgstr ""
+
+#: src/Services/AddonService.php:1360
+msgid "The add-ons"
+msgstr ""
+
+#. translators: 1: line ids, 2: licence label
+#: src/Services/AddonService.php:1534
+#, php-format
+msgid "an earlier attempt was cut off part-way: it left add-on lines #%1$s on %2$s without recording them, and they are not all this line adds. Nothing was changed and nothing was added; those lines stay on the licence until someone removes them on the licence screen"
+msgstr ""
+
+#: src/Services/AddonService.php:1664
+msgid "Add-ons are added to a licence billed monthly, yearly or for life."
+msgstr ""
+
+#: src/Services/AddonService.php:1672
+msgid "There is nothing more to add to that licence right now."
+msgstr ""
+
+#: src/Services/AddonService.php:1770
+msgid "another order is adding to this licence right now. Nothing was added"
+msgstr ""
+
+#. translators: 1: paid-through day at the sale, 2: paid-through day now
+#: src/Services/AddonService.php:1807
+#, php-format
+msgid "WPLM: the plan renewed after this sale (it was paid through %1$s). The add-ons are aligned with the plan and cover through %2$s, with no extra charge. Charge the difference by hand if that was not intended."
+msgstr ""
+
+#. translators: 1: licence label, 2: module names
+#: src/Services/AddonService.php:1858
+#, php-format
+msgid "%1$s already has %2$s (added since this order was placed, e.g. by another order)"
+msgstr ""
+
+#. translators: 1: licence label, 2: module names
+#: src/Services/AddonService.php:1860
+#, php-format
+msgid "%1$s already has %2$s (added since this order was placed, e.g. by another order). Nothing was added"
+msgstr ""
+
+#. translators: %d: subscription id
+#: src/Services/AddonService.php:1887
+#, php-format
+msgid "the licence is no longer billed on subscription #%d, which these add-ons were sold against"
+msgstr ""
+
+#. translators: %d: subscription id
+#: src/Services/AddonService.php:1889
+#, php-format
+msgid "the licence is no longer billed on subscription #%d, which these add-ons were sold against. Nothing was added"
+msgstr ""
+
+#. translators: %d: subscription id
+#: src/Services/AddonService.php:1920
+#, php-format
+msgid "the licence's add-ons are no longer billed on subscription #%d, which these add-ons were sold against. Nothing was added"
+msgstr ""
+
+#. translators: 1: paid-through day at the sale, 2: paid-through day now
+#: src/Services/AddonService.php:1954
+#, php-format
+msgid "WPLM: the licence's add-ons renewed after this sale (they were paid through %1$s). These add-ons are aligned with them and cover through %2$s, with no extra charge. Charge the difference by hand if that was not intended."
+msgstr ""
+
+#. translators: 1: subscription id at the sale, 2: subscription id now
+#: src/Services/AddonService.php:1993
+#, php-format
+msgid "WPLM: the add-ons subscription #%1$d these add-ons were sold against ended before it billed anything. They are billed on add-ons subscription #%2$d instead."
+msgstr ""
+
+#. translators: 1: what was added, 2: licence label
+#: src/Services/AddonService.php:2090
+#: src/Services/AddonService.php:2162
+#, php-format
+msgid "WPLM: added %1$s to %2$s."
+msgstr ""
+
+#. translators: %d: number of lines
+#: src/Services/AddonService.php:2429
+#, php-format
+msgid "WPLM: refunded — %d add-on line bought with the licence removed. The licence issued by this order is revoked."
+msgid_plural "WPLM: refunded — %d add-on lines bought with the licence removed. The licence issued by this order is revoked."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of lines
+#: src/Services/AddonService.php:2431
+#, php-format
+msgid "WPLM: refunded — %d add-on line bought with the licence removed. The licence issued by this order is suspended."
+msgid_plural "WPLM: refunded — %d add-on lines bought with the licence removed. The licence issued by this order is suspended."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of lines
+#: src/Services/AddonService.php:2437
+#, php-format
+msgid "WPLM: refunded — %d add-on line removed from the licence. The licence itself is unchanged."
+msgid_plural "WPLM: refunded — %d add-on lines removed from the licence. The licence itself is unchanged."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: last four characters of the licence key
+#: src/Services/AddonService.php:2716
+#, php-format
+msgid "licence ending %s"
+msgstr ""
+
+#: src/Services/AddonService.php:2735
+msgid "for life"
+msgstr ""
+
+#. translators: %s: date
+#: src/Services/AddonService.php:2737
+#, php-format
+msgid "paid through %s"
+msgstr ""
+
+#. translators: %s: base module name
+#: src/Services/AddonService.php:2758
+#, php-format
+msgid "That licence has no %s, so add-ons cannot be added to it yet."
+msgstr ""
+
+#. translators: %s: base module name
+#: src/Services/AddonService.php:2762
+#, php-format
+msgid "That licence's %s is unpaid and read-only. Renew it first, then add to it."
+msgstr ""
+
+#: src/Services/AddonService.php:2765
+msgid "That licence has nothing to add to yet."
+msgstr ""
+
+#. translators: %s: subscription status
+#: src/Services/AddonService.php:2775
+#, php-format
+msgid "That licence's subscription is %s. Renew it first, then add to it."
+msgstr ""
+
+#. translators: %s: billing schedule, e.g. "every month"
+#: src/Services/AddonService.php:2783
+#, php-format
+msgid "That licence is billed %s, so it takes add-ons billed the same way."
+msgstr ""
+
+#: src/Services/AddonService.php:2792
+msgid "Add-ons can be bought after your trial ends."
+msgstr ""
+
+#: src/Services/AddonService.php:2795
+msgid "Pay your plan's renewal first, then add this."
+msgstr ""
+
+#: src/Services/AddonService.php:2800
+msgid "That licence is for life, so it takes lifetime add-ons, not monthly or yearly ones."
+msgstr ""
+
+#: src/Services/AddonService.php:2804
+msgid "Add-ons cannot be added to a fixed-term licence. Please contact us."
+msgstr ""
+
+#. translators: %s: module names
+#: src/Services/AddonService.php:2830
+#, php-format
+msgid "That licence already has %s."
+msgstr ""
+
+#. translators: 1: module name, 2: required module names joined by "or"
+#: src/Services/AddonService.php:2857
+#, php-format
+msgid "%1$s needs %2$s on the licence."
+msgstr ""
+
+#: src/Services/AddonService.php:2859
+#: src/Services/PackageExtrasService.php:512
+msgid "or"
+msgstr ""
+
+#: src/Services/AddonService.php:2871
+msgid "day"
+msgstr ""
+
+#: src/Services/AddonService.php:2871
+msgid "days"
+msgstr ""
+
+#: src/Services/AddonService.php:2872
+msgid "week"
+msgstr ""
+
+#: src/Services/AddonService.php:2872
+msgid "weeks"
+msgstr ""
+
+#: src/Services/AddonService.php:2873
+msgid "month"
+msgstr ""
+
+#: src/Services/AddonService.php:2873
+msgid "months"
+msgstr ""
+
+#: src/Services/AddonService.php:2874
+msgid "year"
+msgstr ""
+
+#: src/Services/AddonService.php:2874
+msgid "years"
+msgstr ""
+
+#: src/Services/ApiKeyService.php:49
+msgid "Choose read, write or read and write."
+msgstr ""
+
+#: src/Services/ApiKeyService.php:52
+msgid "The key must belong to an existing user."
+msgstr ""
+
+#: src/Services/ApiKeyService.php:72
+msgid "The API key could not be saved."
+msgstr ""
+
+#: src/Services/ApiKeyService.php:77
+msgid "API key created. Copy the secret now: it is not shown again."
+msgstr ""
+
+#: src/Services/ApiKeyService.php:102
+msgid "API key revoked."
+msgstr ""
+
+#: src/Services/OfferService.php:337
+#: src/Services/OfferService.php:422
+msgid "That offer no longer exists."
+msgstr ""
+
+#: src/Services/OfferService.php:344
+msgid "Give the offer a name (for example \"Ramazan Offer\"). Customers see it."
+msgstr ""
+
+#: src/Services/OfferService.php:349
+msgid "Enter the start and the end as a date and a time."
+msgstr ""
+
+#: src/Services/OfferService.php:352
+msgid "The offer must end after it starts."
+msgstr ""
+
+#: src/Services/OfferService.php:359
+msgid "Customers have bought at this offer, so its start, discount and licence types cannot change. You can rename it, switch it off, or move its end (to end it early, set the end to now)."
+msgstr ""
+
+#: src/Services/OfferService.php:367
+msgid "Choose a percentage or a fixed amount off."
+msgstr ""
+
+#: src/Services/OfferService.php:371
+msgid "Enter how much the offer takes off: a number above 0."
+msgstr ""
+
+#: src/Services/OfferService.php:374
+msgid "A percentage off must be below 100: an offer never makes a licence free."
+msgstr ""
+
+#: src/Services/OfferService.php:382
+msgid "Choose the plans or licence types the offer covers, or \"Every plan\"."
+msgstr ""
+
+#. translators: 1: other offer's name, 2: its start, 3: its end
+#: src/Services/OfferService.php:392
+#, php-format
+msgid "This offer overlaps \"%1$s\" (%2$s to %3$s) on the same licence types. Two offers never run on one licence type at the same time: change the dates or the licence types, or switch one off."
+msgstr ""
+
+#: src/Services/OfferService.php:402
+#: src/Services/OfferService.php:405
+#: src/Services/OfferService.php:433
+msgid "The offer could not be saved. Try again."
+msgstr ""
+
+#: src/Services/OfferService.php:448
+msgid "Customers have bought at this offer, so it cannot be deleted: their orders and renewals name it. End it instead."
+msgstr ""
+
+#: src/Services/OfferService.php:450
+msgid "The offer could not be deleted. Try again."
+msgstr ""
+
+#. translators: %s: add-on name
+#: src/Services/PackageExtrasService.php:431
+#, php-format
+msgid "You already have %s, so it cannot be added again."
+msgstr ""
+
+#: src/Services/PackageExtrasService.php:435
+msgid "One of the add-ons you chose is not available. Please choose again."
+msgstr ""
+
+#. translators: 1: add-on name, 2: largest quantity
+#: src/Services/PackageExtrasService.php:442
+#, php-format
+msgid "%1$s: choose between 0 and %2$d."
+msgstr ""
+
+#. translators: 1: add-on name, 2: "monthly" or "yearly"
+#: src/Services/PackageExtrasService.php:461
+#, php-format
+msgid "%1$s cannot be paid %2$s. Choose the other option."
+msgstr ""
+
+#: src/Services/PackageExtrasService.php:463
+msgid "yearly"
+msgstr ""
+
+#: src/Services/PackageExtrasService.php:463
+msgid "monthly"
+msgstr ""
+
+#. translators: 1: add-on name, 2: module names joined by "or"
+#: src/Services/PackageExtrasService.php:510
+#, php-format
+msgid "%1$s needs %2$s."
+msgstr ""
+
+#. translators: %d: payment token ID
+#: src/Services/Subscriptions/GatewayBridge.php:58
+#, php-format
+msgid "Payment token %d not found or has been deleted."
+msgstr ""
+
+#: src/Services/Subscriptions/GatewayBridge.php:97
+msgid "No payment gateway handler registered. Hook the wplm_gateway_charge filter to integrate your gateway."
+msgstr ""
+
+#. translators: 1: amount charged, 2: the order's total
+#: src/Services/Subscriptions/RenewalProcessor.php:205
+#, php-format
+msgid "WPLM: the card was charged %1$s for this renewal, but this order totals %2$s. Refund no more than was charged."
+msgstr ""
+
+#. translators: 1: add-on name, 2: its paid-through date
+#: src/Services/Subscriptions/RenewalProcessor.php:484
+#, php-format
+msgid "%1$s not charged this time — already paid through %2$s."
+msgstr ""
+
+#: src/Services/Subscriptions/RenewalProcessor.php:489
+msgid "From the next renewal it is billed with the rest again."
+msgstr ""
+
+#. translators: %d: subscription id
+#: src/Services/Subscriptions/RenewalProcessor.php:591
+#, php-format
+msgid "WPLM: renewal refunded while another change to subscription #%d was being made, so its period was not taken back. Set the order to Completed (nothing is extended again), then to Refunded again."
+msgstr ""
+
+#: src/Services/Subscriptions/RenewalProcessor.php:619
+msgid "WPLM: renewal refunded, but applying it was cut off part-way, so WPLM cannot tell what it moved: nothing was changed. Check the subscription's dates by hand."
+msgstr ""
+
+#: src/Services/Subscriptions/RenewalProcessor.php:718
+msgid "WPLM: partial refund — the renewal period is unchanged; refund in full to take it back."
+msgstr ""
+
+#: src/Services/Subscriptions/RenewalProcessor.php:890
+msgid "WPLM: renewal refunded. It was paid before WPLM kept a record of what a renewal moved, and its subscription or cycle can no longer be read: nothing was changed. Check the subscription's dates by hand."
+msgstr ""
+
+#. translators: 1: subscription id, 2: its next payment (UTC)
+#: src/Services/Subscriptions/RenewalProcessor.php:915
+#, php-format
+msgid "WPLM: renewal refunded. It was paid before WPLM kept a record of what a renewal moved, and subscription #%1$d has moved since (next payment %2$s UTC): nothing was changed. Check its dates by hand."
+msgstr ""
+
+#. translators: %d: order id
+#: src/Services/Subscriptions/RenewalProcessor.php:1049
+#, php-format
+msgid "Renewal order #%d refunded — subscription put on hold; resume it to keep billing."
+msgstr ""
+
+#. translators: 1: subscription id, 2: "Add-ons for licence ending ABCD"
+#: src/Services/Subscriptions/RenewalProcessor.php:1066
+#, php-format
+msgid "subscription #%1$d (%2$s)"
+msgstr ""
+
+#: src/Services/Subscriptions/RenewalProcessor.php:1070
+msgid "no expiry"
+msgstr ""
+
+#. translators: 1: subscription label, 2: new paid-through date, 3: old paid-through date, 4: next payment (UTC)
+#: src/Services/Subscriptions/RenewalProcessor.php:1082
+#, php-format
+msgid "WPLM: renewal refunded: %1$s now paid through %2$s (was %3$s); next payment %4$s."
+msgstr ""
+
+#. translators: 1: subscription label, 2: next payment (UTC)
+#: src/Services/Subscriptions/RenewalProcessor.php:1090
+#, php-format
+msgid "WPLM: renewal refunded: nothing %1$s was paid through had to move back; next payment %2$s."
+msgstr ""
+
+#. translators: %d: number of lines (or the licence)
+#: src/Services/Subscriptions/RenewalProcessor.php:1097
+#, php-format
+msgid "%d term was renewed afresh after this period had ended, so the refunded period was already over: it was left as it is."
+msgid_plural "%d terms were renewed afresh after this period had ended, so the refunded period was already over: they were left as they are."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of lines
+#: src/Services/Subscriptions/RenewalProcessor.php:1104
+#, php-format
+msgid "%d line was removed or moved back since, and was left as it is."
+msgid_plural "%d lines were removed or moved back since, and were left as they are."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: module or limit name, 2: its paid-through date
+#: src/Services/Subscriptions/RenewalProcessor.php:1118
+#: src/Services/Subscriptions/RenewalProcessor.php:1125
+#, php-format
+msgid "%1$s (paid through %2$s)"
+msgstr ""
+
+#. translators: 1: module or limit name, 2: order id, 3: its paid-through date
+#: src/Services/Subscriptions/RenewalProcessor.php:1123
+#, php-format
+msgid "%1$s, added by order #%2$d (paid through %3$s)"
+msgstr ""
+
+#. translators: %s: the lines kept, separated by semicolons
+#: src/Services/Subscriptions/RenewalProcessor.php:1130
+#, php-format
+msgid "Kept: %s — joined after this renewal, it keeps the period it was bought for; the next renewal does not charge for it while it is paid ahead."
+msgstr ""
+
+#. translators: %s: the lines, separated by semicolons
+#: src/Services/Subscriptions/RenewalProcessor.php:1137
+#, php-format
+msgid "Kept: %s — not charged by this renewal, so not taken back."
+msgstr ""
+
+#: src/Services/Subscriptions/RenewalProcessor.php:1143
+msgid "Renewal refunded — subscription put on hold; resume it to keep billing."
+msgstr ""
+
+#. translators: %d: subscription ID
+#: src/Services/Subscriptions/SwitchManager.php:107
+#, php-format
+msgid "Subscription %d not found."
+msgstr ""
+
+#. translators: %d: subscription ID
+#: src/Services/Subscriptions/SwitchManager.php:121
+#, php-format
+msgid "Subscription %d bills only add-ons of a lifetime licence: it has no plan to switch."
+msgstr ""
+
+#. translators: 1: subscription ID, 2: current status
+#: src/Services/Subscriptions/SwitchManager.php:132
+#, php-format
+msgid "Subscription %1$d cannot be switched (current status: %2$s)."
+msgstr ""
+
+#: src/Services/Subscriptions/SwitchManager.php:153
+msgid "This subscription also bills add-ons priced for its current billing period. Remove the add-ons before switching to another period."
+msgstr ""
+
+#: src/Services/WebhookService.php:101
+msgid "This is a test delivery from WP License Manager."
+msgstr ""
+
+#. translators: 1: site name, 2: event slug, 3: optional record id
+#: src/Services/WebhookService.php:204
+#, php-format
+msgid "%1$s — WPLM event: %2$s%3$s"
+msgstr ""
+
+#: templates/emails/payment-failed.php:24
 msgid "We were unable to process your renewal payment. Please update your payment method to keep your subscription active."
 msgstr ""
 
-#: templates/emails/payment-failed.php
+#. translators: %s: "Add-ons for licence ending ABCD"
+#: templates/emails/payment-failed.php:26
+#: templates/emails/subscription-cancelled.php:24
+#: templates/emails/subscription-expired.php:23
+#, php-format
+msgid "This is the subscription for your %s. Your licence itself is for life and keeps working; only these add-ons stop, after their paid period and grace."
+msgstr ""
+
+#: templates/emails/payment-failed.php:31
+#: templates/emails/renewal-processed.php:28
+#: templates/emails/subscription-cancelled.php:36
+#: templates/emails/subscription-expired.php:31
+#: templates/emails/trial-ending.php:39
+msgid "Subscription"
+msgstr ""
+
+#: templates/emails/payment-failed.php:35
 msgid "Amount Due"
 msgstr ""
 
-#: templates/emails/payment-failed.php
+#: templates/emails/payment-failed.php:44
 msgid "Next Retry"
 msgstr ""
 
-#: templates/emails/payment-failed.php
+#: templates/emails/payment-failed.php:48
 msgid "Retries Remaining"
 msgstr ""
 
-#: templates/emails/payment-failed.php
+#: templates/emails/payment-failed.php:54
 msgid "All retry attempts have been exhausted. Your subscription has been cancelled."
 msgstr ""
 
-#: templates/emails/payment-failed.php
+#: templates/emails/payment-failed.php:61
 msgid "To keep your subscription active, please update your payment method:"
 msgstr ""
 
-#: templates/emails/payment-failed.php
+#: templates/emails/payment-failed.php:66
 msgid "Update Payment Method"
 msgstr ""
 
-#: templates/emails/payment-failed.php
-#: templates/emails/subscription-cancelled.php
+#: templates/emails/payment-failed.php:70
 msgid "View Subscription"
 msgstr ""
 
-#: templates/emails/subscription-cancelled.php
+#. translators: 1: product name, 2: licence id
+#: templates/emails/read-only-soon.php:34
+#, php-format
+msgid "The payment for your %1$s (licence #%2$d) is overdue."
+msgstr ""
+
+#. translators: 1: module names, 2: product name, 3: licence id
+#: templates/emails/read-only-soon.php:41
+#, php-format
+msgid "The payment for %1$s in your %2$s (licence #%3$d) is overdue."
+msgstr ""
+
+#. translators: 1: date
+#: templates/emails/read-only-soon.php:54
+#, php-format
+msgid "It keeps working normally until the end of %1$s."
+msgstr ""
+
+#. translators: 1: date
+#: templates/emails/read-only-soon.php:64
+#, php-format
+msgid "From %1$s it becomes read-only: you can still view, print, export and back up your records, but you cannot add or change anything. Nothing is deleted."
+msgstr ""
+
+#. translators: 1: product name
+#: templates/emails/read-only-soon.php:74
+#, php-format
+msgid "As soon as your payment is received, %1$s unlocks the next time your computer connects to the internet."
+msgstr ""
+
+#: templates/emails/read-only-soon.php:88
+msgid "View your subscription"
+msgstr ""
+
+#: templates/emails/renewal-processed.php:24
+msgid "Your subscription has been renewed. Here is your renewal summary:"
+msgstr ""
+
+#: templates/emails/renewal-processed.php:32
+msgid "Amount Charged"
+msgstr ""
+
+#: templates/emails/renewal-processed.php:41
+msgid "Transaction ID"
+msgstr ""
+
+#: templates/emails/renewal-processed.php:53
+msgid "License Valid Until"
+msgstr ""
+
+#: templates/emails/renewal-processed.php:59
+msgid "Never expires"
+msgstr ""
+
+#: templates/emails/renewal-processed.php:70
+msgid "View Invoice"
+msgstr ""
+
+#: templates/emails/subscription-cancelled.php:27
 msgid "Your subscription has been set to cancel at the end of the current billing period. You will continue to have access until then."
 msgstr ""
 
-#: templates/emails/subscription-cancelled.php
+#: templates/emails/subscription-cancelled.php:29
+msgid "Your add-ons subscription has been cancelled."
+msgstr ""
+
+#: templates/emails/subscription-cancelled.php:31
 msgid "Your subscription has been cancelled. Access to any associated software licenses has been revoked."
 msgstr ""
 
-#: templates/emails/subscription-cancelled.php
+#: templates/emails/subscription-cancelled.php:45
 msgid "Access Ends"
 msgstr ""
 
-#: templates/emails/subscription-cancelled.php
+#: templates/emails/subscription-cancelled.php:53
 msgid "View Subscriptions"
 msgstr ""
 
-#: templates/emails/subscription-expired.php
+#. translators: customer display name
+#: templates/emails/subscription-created.php:26
+#, php-format
+msgid "Hi %s,"
+msgstr ""
+
+#: templates/emails/subscription-created.php:31
+msgid "Your subscription has been created. Here are the details:"
+msgstr ""
+
+#: templates/emails/subscription-created.php:35
+msgid "Subscription ID"
+msgstr ""
+
+#. translators: billing period e.g. "month"
+#: templates/emails/subscription-created.php:49
+#, php-format
+msgid "/ %s"
+msgstr ""
+
+#: templates/emails/subscription-created.php:57
+#: templates/emails/trial-ending.php:43
+msgid "Trial Ends"
+msgstr ""
+
+#: templates/emails/subscription-created.php:77
+msgid "Manage Subscriptions"
+msgstr ""
+
+#: templates/emails/subscription-expired.php:26
 msgid "Your subscription has expired. To continue using the software, please renew or start a new subscription."
 msgstr ""
 
-#: templates/emails/subscription-expired.php
+#: templates/emails/subscription-expired.php:35
 msgid "Expired On"
 msgstr ""
 
-#: templates/emails/subscription-expired.php
+#: templates/emails/subscription-expired.php:42
 msgid "Renew Subscription"
 msgstr ""
 
-#: templates/emails/trial-ending.php
+#. translators: %d number of days remaining in trial
+#: templates/emails/trial-ending.php:26
+#, php-format
 msgid "Your free trial ends in %d day. After that, your subscription will automatically renew at the standard rate."
-msgstr ""
+msgid_plural "Your free trial ends in %d days. After that, your subscription will automatically renew at the standard rate."
+msgstr[0] ""
+msgstr[1] ""
 
-#: templates/emails/trial-ending.php
-msgid "Your free trial ends in %d days. After that, your subscription will automatically renew at the standard rate."
-msgstr ""
-
-#: templates/emails/trial-ending.php
+#: templates/emails/trial-ending.php:47
 msgid "First Charge"
 msgstr ""
 
-#: templates/emails/trial-ending.php
+#: templates/emails/trial-ending.php:54
 msgid "Manage Subscription"
+msgstr ""
+
+#: templates/myaccount/wplm-licence-computers.php:20
+msgid "Renews soon"
+msgstr ""
+
+#: templates/myaccount/wplm-licence-computers.php:21
+msgid "Payment overdue"
+msgstr ""
+
+#: templates/myaccount/wplm-licence-computers.php:34
+msgid "That licence was not found in your account."
+msgstr ""
+
+#. translators: %s: last four characters of the licence key
+#: templates/myaccount/wplm-licence-computers.php:41
+#, php-format
+msgid "Licence ending %s"
+msgstr ""
+
+#: templates/myaccount/wplm-licence-computers.php:46
+msgid "What you have paid for"
+msgstr ""
+
+#: templates/myaccount/wplm-licence-computers.php:55
+msgid "No modules yet."
+msgstr ""
+
+#: templates/myaccount/wplm-licence-computers.php:68
+msgid "Computers using this licence"
+msgstr ""
+
+#: templates/myaccount/wplm-licence-computers.php:70
+msgid "No computer is using this licence. Activate the software with your licence key."
+msgstr ""
+
+#: templates/myaccount/wplm-licence-computers.php:75
+msgid "Activated"
+msgstr ""
+
+#: templates/myaccount/wplm-licence-computers.php:77
+msgid "Move"
+msgstr ""
+
+#: templates/myaccount/wplm-licence-computers.php:88
+msgid "Remove this computer from your licence? The software on it will stop being licensed. Then activate it on the new computer with your licence key."
+msgstr ""
+
+#: templates/myaccount/wplm-licence-computers.php:93
+msgid "Move to another computer"
+msgstr ""
+
+#: templates/myaccount/wplm-licence-computers.php:96
+msgid "No moves left this month. Contact support."
+msgstr ""
+
+#. translators: %d: moves left
+#: templates/myaccount/wplm-licence-computers.php:110
+#, php-format
+msgid "You can move this licence to another computer %d more time in the next 30 days."
+msgid_plural "You can move this licence to another computer %d more times in the next 30 days."
+msgstr[0] ""
+msgstr[1] ""
+
+#: templates/myaccount/wplm-licenses.php:21
+msgid "You have no license keys yet. Purchase a licensed product to get started."
+msgstr ""
+
+#: templates/myaccount/wplm-licenses.php:62
+msgid "lifetime"
+msgstr ""
+
+#: templates/myaccount/wplm-licenses.php:65
+msgid "No modules yet"
+msgstr ""
+
+#: templates/myaccount/wplm-licenses.php:76
+msgid "View Devices"
+msgstr ""
+
+#: templates/myaccount/wplm-licenses.php:81
+msgid "Add modules or users"
+msgstr ""
+
+#: templates/myaccount/wplm-subscriptions.php:12
+msgid "My Subscriptions"
+msgstr ""
+
+#: templates/myaccount/wplm-subscriptions.php:15
+msgid "You have no active subscriptions."
+msgstr ""
+
+#: templates/myaccount/wplm-subscriptions.php:20
+msgid "#"
+msgstr ""
+
+#: templates/myaccount/wplm-subscriptions.php:61
+msgid "Pause"
+msgstr ""
+
+#. translators: 1: price with currency, 2: billing period label
+#: templates/myaccount/wplm-subscriptions.php:102
+#, php-format
+msgid "Renew — %1$s / %2$s"
+msgstr ""
+
+#. translators: 1: required PHP version 2: current PHP version
+#: wp-license-manager.php:40
+#, php-format
+msgid "WP License Manager requires PHP %1$s or higher. You are running PHP %2$s."
 msgstr ""

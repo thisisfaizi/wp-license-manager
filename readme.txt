@@ -108,6 +108,7 @@ The signing private key, encryption key, and HMAC secrets are stored as non-auto
 * New: offer banner with a countdown, on covered product pages and anywhere with [wplm_offer_banner]. Safe behind a page cache.
 * Rules: an offer and a coupon do not stack (the better price wins, per line); an agreed amount overrides the offer; the sign-up fee is charged in full; a free trial gets the offer on its renewals. After the end, carts go back to list price and a checkout started at the offer price is stopped once so the customer sees the new price.
 * Overlapping offers on the same licence types are refused. An offer customers bought at cannot be deleted, only ended.
+* New: public read-only routes GET wplm/v1/offers and wplm/v1/offers/quote, cache-safe, for a pricing page on another site. Orders created over the WooCommerce REST API get the same offer rules, and an order for an offer that has ended is refused (409).
 
 = 1.4.1 =
 * New: Change agreed amount, for an order whose licences are already issued (including orders issued at list price, before 1.4.0). An explicit action on the order screen with a confirmation. It changes the order total and what the order's subscriptions bill from the next renewal. Nothing is issued again and no Completed email is sent. Unpaid renewal orders already created keep their amounts and are listed. Optionally emails the customer the updated invoice.
