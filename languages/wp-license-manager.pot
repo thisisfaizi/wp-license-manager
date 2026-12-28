@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-28T13:03:35+00:00\n"
+"POT-Creation-Date: 2026-12-28T13:42:30+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wp-license-manager\n"
@@ -1555,10 +1555,10 @@ msgid "During its dates an offer lowers the price of the licence types it covers
 msgstr ""
 
 #: src/Admin/Screens/OfferScreen.php:91
-#: src/Integrations/WooCommerce/OfferCheckout.php:240
-#: src/Integrations/WooCommerce/OfferCheckout.php:245
-#: src/Integrations/WooCommerce/OfferCheckout.php:424
-#: src/Integrations/WooCommerce/OfferCheckout.php:865
+#: src/Integrations/WooCommerce/OfferCheckout.php:256
+#: src/Integrations/WooCommerce/OfferCheckout.php:261
+#: src/Integrations/WooCommerce/OfferCheckout.php:440
+#: src/Integrations/WooCommerce/OfferCheckout.php:906
 msgid "Offer"
 msgstr ""
 
@@ -1615,8 +1615,8 @@ msgstr ""
 #: src/Admin/Screens/OfferScreen.php:120
 #: src/Integrations/WooCommerce/OfferBanner.php:138
 #: src/Integrations/WooCommerce/OfferBanner.php:140
-#: src/Integrations/WooCommerce/OfferCheckout.php:262
-#: src/Integrations/WooCommerce/OfferCheckout.php:264
+#: src/Integrations/WooCommerce/OfferCheckout.php:278
+#: src/Integrations/WooCommerce/OfferCheckout.php:280
 #, php-format
 msgid "%s off"
 msgstr ""
@@ -3523,67 +3523,67 @@ msgid "s"
 msgstr ""
 
 #. translators: %s: offer name
-#: src/Integrations/WooCommerce/OfferCheckout.php:247
+#: src/Integrations/WooCommerce/OfferCheckout.php:263
 #, php-format
 msgid "Your coupon saves you more than the %s on this licence, so the coupon is used instead. Offers and coupons do not combine."
 msgstr ""
 
 #. translators: 1: offer price per period, 2: schedule (every year)
-#: src/Integrations/WooCommerce/OfferCheckout.php:268
+#: src/Integrations/WooCommerce/OfferCheckout.php:284
 #, php-format
 msgid "Renews at %1$s %2$s."
 msgstr ""
 
-#: src/Integrations/WooCommerce/OfferCheckout.php:271
+#: src/Integrations/WooCommerce/OfferCheckout.php:287
 msgid "Nothing is charged for the trial; the offer price applies from the first payment after it."
 msgstr ""
 
 #. translators: 1: offer name, 2: product name
-#: src/Integrations/WooCommerce/OfferCheckout.php:298
+#: src/Integrations/WooCommerce/OfferCheckout.php:314
 #, php-format
 msgid "The %1$s has ended, so \"%2$s\" is now at its list price. Please check your cart before you pay."
 msgstr ""
 
-#: src/Integrations/WooCommerce/OfferCheckout.php:299
-#: src/Integrations/WooCommerce/OfferCheckout.php:557
-#: src/Integrations/WooCommerce/OfferCheckout.php:701
+#: src/Integrations/WooCommerce/OfferCheckout.php:315
+#: src/Integrations/WooCommerce/OfferCheckout.php:598
+#: src/Integrations/WooCommerce/OfferCheckout.php:742
 msgid "offer"
 msgstr ""
 
 #. translators: %s: offer name
-#: src/Integrations/WooCommerce/OfferCheckout.php:345
+#: src/Integrations/WooCommerce/OfferCheckout.php:361
 #, php-format
 msgid "The %s has just ended, so your cart is now at list price. Please check it and place your order again."
 msgstr ""
 
 #. translators: %s: offer name
-#: src/Integrations/WooCommerce/OfferCheckout.php:556
+#: src/Integrations/WooCommerce/OfferCheckout.php:597
 #, php-format
 msgid "The %s has ended, so this is now at its list price. Please check the price and order again."
 msgstr ""
 
 #. translators: 1: product name, 2: offer name
-#: src/Integrations/WooCommerce/OfferCheckout.php:699
+#: src/Integrations/WooCommerce/OfferCheckout.php:740
 #, php-format
 msgid "WPLM: \"%1$s\" was not sold at the %2$s: its total no longer matches the offer price (a coupon or a change on the order screen since checkout). It is issued at list price, and renews at list price."
 msgstr ""
 
 #. translators: %s: offer name
-#: src/Integrations/WooCommerce/OfferCheckout.php:782
-#: src/Integrations/WooCommerce/OfferCheckout.php:828
+#: src/Integrations/WooCommerce/OfferCheckout.php:823
+#: src/Integrations/WooCommerce/OfferCheckout.php:869
 #, php-format
 msgid "%s discount:"
 msgstr ""
 
-#: src/Integrations/WooCommerce/OfferCheckout.php:789
+#: src/Integrations/WooCommerce/OfferCheckout.php:830
 msgid "Discount:"
 msgstr ""
 
-#: src/Integrations/WooCommerce/OfferCheckout.php:793
+#: src/Integrations/WooCommerce/OfferCheckout.php:834
 msgid "List price:"
 msgstr ""
 
-#: src/Integrations/WooCommerce/OfferCheckout.php:900
+#: src/Integrations/WooCommerce/OfferCheckout.php:941
 msgid "An order's offer is recorded at checkout and cannot be changed."
 msgstr ""
 
@@ -3807,7 +3807,7 @@ msgid "These add-ons cannot be bought right now. Please contact us."
 msgstr ""
 
 #: src/Integrations/WooCommerce/PlanCheckout.php:1405
-#: src/Rest/Controllers/OffersController.php:152
+#: src/Rest/Controllers/OffersController.php:153
 msgid "Add-ons cannot be added to this licence type."
 msgstr ""
 
@@ -4277,7 +4277,7 @@ msgstr ""
 msgid "Pass confirm: true to permanently terminate a license."
 msgstr ""
 
-#: src/Rest/Controllers/OffersController.php:143
+#: src/Rest/Controllers/OffersController.php:144
 msgid "That licence type cannot be bought."
 msgstr ""
 
