@@ -1054,6 +1054,36 @@ class OffersTest extends TestCase {
 		$this->assertEqualsWithDelta( 35000.0, $this->subscription( $this->complete( $order ) )->recurring_total, 0.001, 'Renews at the offer price.' );
 	}
 
+	public function test_a_rest_order_with_add_ons_sells_and_renews_each_part_at_its_offer_price(): void {
+		$this->offer_extras();
+		$offer = $this->offer();
+		// The add-ons snapshot a selling site sends is the one the shop writes on a checkout line.
+		$this->cart( 'Monthly', 0, array( 'wplm_extras' => array( 'module:factory' => '1', 'module:pos' => '1' ) ) );
+		$model    = $this->line( $this->checkout() );
+		$snapshot = (string) $model->get_meta( '_wplm_extras' );
+		$this->assertNotSame( '', $snapshot );
+
+		$res = $this->rest_order(
+			'Monthly',
+			array(
+				'_wplm_plan_id'      => (int) $model->get_meta( '_wplm_plan_id' ),
+				'_wplm_extras'       => $snapshot,
+				'_wplm_extras_total' => (string) $model->get_meta( '_wplm_extras_total' ),
+				'_wplm_offer_seen'   => $offer->id,
+			),
+			53000.0
+		);
+		$this->assertSame( 201, $res->get_status(), (string) wp_json_encode( $res->get_data() ) );
+		$order = wc_get_order( (int) $res->get_data()['id'] );
+		$this->assertEqualsWithDelta( 37100.0, (float) $order->get_total(), 0.001, '35,000 + 1,050 + 1,050.' );
+		$sub = $this->subscription( $this->complete( $order ) );
+		$this->assertEqualsWithDelta( 37100.0, $sub->recurring_total, 0.001 );
+		$totals = array_map( static fn( $i ) => round( $i->line_total, 2 ), $this->subscription_items( $sub->id ) );
+		sort( $totals );
+		$this->assertSame( array( 1050.0, 1050.0, 35000.0 ), $totals, 'Each add-on renews at its offer price.' );
+		$this->assertEqualsWithDelta( 37100.0, $this->renewal_total( $sub ), 0.001 );
+	}
+
 	public function test_a_rest_order_for_an_offer_that_has_ended_is_refused_and_nothing_is_created(): void {
 		$offer     = $this->offer();
 		$this->now = $offer->ends_ts();
